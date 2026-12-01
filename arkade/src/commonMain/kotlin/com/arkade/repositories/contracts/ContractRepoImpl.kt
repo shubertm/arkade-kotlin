@@ -38,10 +38,12 @@ class ContractRepoImpl(
     override suspend fun save(
         contract: ArkContract,
         state: ContractState,
+        metadata: Map<String, String>?,
         walletId: String,
         network: Network,
     ) {
         val contractEntity = ContractEntity.fromContract(contract, state, network)
+        if (!metadata.isNullOrEmpty()) contractEntity.metadata = metadata
         storage.save(contractEntity)
     }
 
@@ -107,6 +109,13 @@ class ContractRepoImpl(
             contractParser.parse(it.additionalData, it.type, it.walletId)
         }
     }
+
+    override suspend fun getAllEntities(
+        walletId: String,
+        scripts: Array<String>?,
+        contractTypes: Array<String>?,
+        state: ContractState?,
+    ): List<ContractEntity> = storage.getAll(walletId, scripts, contractTypes, state)
 
     /**
      * Deletes all [ContractEntity] rows for the given wallet from storage.

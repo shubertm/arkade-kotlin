@@ -1,6 +1,6 @@
 package com.arkade.core.wallet
 
-import com.arkade.core.bitcoin.Network
+import com.arkade.core.ArkServerInfo
 import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ContractState
 import com.arkade.core.intents.ArkIntent
@@ -13,6 +13,7 @@ import com.arkade.core.wallet.signer.HDSigner
 import com.arkade.core.wallet.signer.Signer
 import com.arkade.core.wallet.signer.SingleKeySigner
 import com.arkade.repositories.wallet.WalletRepo
+import com.arkade.storage.db.entities.ContractEntity
 import fr.acinq.bitcoin.OutPoint
 import fr.acinq.bitcoin.psbt.Psbt
 import kotlinx.coroutines.CancellationException
@@ -32,24 +33,26 @@ class WalletImpl(
     override val type: Wallet.Type,
     override val accountDescriptor: String,
     override var lastUsedIndex: Int,
-    override val network: Network,
+    override val serverInfo: ArkServerInfo,
 ) : Wallet {
     /** The [Signer] used to fulfill [sign] and [signMessage], chosen based on [type]. */
     override val signer: Signer =
         when (type) {
             Wallet.Type.SINGLE_KEY -> SingleKeySigner.fromNSec(secret)
-            Wallet.Type.HD -> HDSigner.fromMnemonic(secret, network)
+            Wallet.Type.HD -> HDSigner.fromMnemonic(secret, serverInfo.network)
         }
 
     /**
      * The [AddressProvider] used to derive and recognize this wallet's descriptors, chosen
      * based on [type]. For HD wallets, it reads and updates [lastUsedIndex] via [updateLastUsedIndex].
      */
-    private val addressProvider: AddressProvider =
+    override val addressProvider: AddressProvider =
         when (type) {
-            Wallet.Type.SINGLE_KEY -> SingleKeyAddressProvider(accountDescriptor)
+            Wallet.Type.SINGLE_KEY -> SingleKeyAddressProvider(serverInfo, accountDescriptor)
             Wallet.Type.HD ->
                 HDAddressProvider(
+                    serverInfo,
+                    this,
                     accountDescriptor,
                     getLastUsedIndex = { lastUsedIndex },
                     updateLastUsedIndex = { updateLastUsedIndex(it) },
@@ -115,14 +118,13 @@ class WalletImpl(
      *
      * @param contract the contract to persist.
      * @param state the lifecycle state to associate with the contract.
-     * @param network the Bitcoin network used to derive the contract's `scriptPubKey`.
      */
     override suspend fun saveContract(
         contract: ArkContract,
         state: ContractState,
-        network: Network,
+        metadata: Map<String, String>?,
     ) {
-        repo.saveContract(contract, state, id, network)
+        repo.saveContract(contract, state, metadata, id, serverInfo.network)
     }
 
     /**
@@ -140,6 +142,12 @@ class WalletImpl(
         contractTypes,
         state,
     )
+
+    override suspend fun getContractEntities(
+        scripts: Array<String>?,
+        contractTypes: Array<String>?,
+        state: ContractState?,
+    ): List<ContractEntity> = repo.getContractEntities(id, scripts, contractTypes, state)
 
     /**
      * Deletes all contracts stored for this wallet.

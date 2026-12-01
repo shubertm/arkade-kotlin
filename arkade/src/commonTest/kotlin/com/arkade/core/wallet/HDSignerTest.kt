@@ -1,9 +1,8 @@
 package com.arkade.core.wallet
 
-import com.arkade.core.bitcoin.Network
 import com.arkade.core.secureRandom
 import com.arkade.core.wallet.addresses.HDAddressProvider
-import com.arkade.core.wallet.signer.HDSigner
+import com.arkade.core.wallet.signer.Signer
 import fr.acinq.bitcoin.ByteVector32
 import fr.acinq.bitcoin.Crypto
 import fr.acinq.bitcoin.OutPoint
@@ -28,23 +27,16 @@ import kotlin.test.assertTrue
 
 class HDSignerTest : SignerTest() {
     private val secret = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-    private val signer = HDSigner.fromMnemonic(secret, Network.TESTNET)
+    private val serverInfo = getArkServerInfo()
+    lateinit var signer: Signer
+
     private var lastUsedIndex = 0
-    val addressProvider =
-        HDAddressProvider(
-            signer.accountDescriptor(),
-            getLastUsedIndex = {
-                lastUsedIndex
-            },
-            updateLastUsedIndex = {
-                lastUsedIndex = it
-                true
-            },
-        )
+    lateinit var addressProvider: HDAddressProvider
 
     @Test
-    fun should_sign_transaction_successfully() {
+    override fun should_sign_transaction_successfully() {
         runTest {
+            setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
             testSigningTransaction(descriptor, signer)
         }
@@ -53,6 +45,7 @@ class HDSignerTest : SignerTest() {
     @Test
     fun should_sign_message_using_schnorr_correctly() {
         runTest {
+            setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
             testSigningMessageUsingSchnorr(descriptor, signer)
         }
@@ -61,6 +54,7 @@ class HDSignerTest : SignerTest() {
     @Test
     fun should_sign_transaction_with_different_descriptors() {
         runTest {
+            setup()
             val descriptors = hashSetOf<String>()
             for (i in 0..10) {
                 val descriptor = addressProvider.getNextSigningDescriptor()
@@ -73,9 +67,12 @@ class HDSignerTest : SignerTest() {
     @Test
     fun should_fail_generating_new_descriptor_when_update_last_used_index_fails() {
         runTest {
+            val wallet = Wallet.create(secret, serverInfo = serverInfo, dbBuilder = dbBuilder)
             val failingProvider =
                 HDAddressProvider(
-                    signer.accountDescriptor(),
+                    serverInfo,
+                    wallet,
+                    wallet.signer.accountDescriptor(),
                     getLastUsedIndex = { 0 },
                     updateLastUsedIndex = { false },
                 )
@@ -88,6 +85,7 @@ class HDSignerTest : SignerTest() {
     @Test
     fun should_generate_different_nonces_for_the_same_descriptor_and_signing_session() {
         runTest {
+            setup()
             var prevSecNonce: SecretNonce? = null
             var prevPubNonce: IndividualNonce? = null
             val cosigners =
@@ -117,6 +115,7 @@ class HDSignerTest : SignerTest() {
     @Test
     fun should_create_partial_musig2_signature_successfully() {
         runTest {
+            setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
             val alicePubKey = signer.publicKey(descriptor)
 
@@ -194,5 +193,29 @@ class HDSignerTest : SignerTest() {
             val signedTx = tx.updateWitness(0, Script.witnessKeyPathPay2tr(completeSig))
             signedTx.correctlySpends(mapOf(outpoint to prevTxOut), ScriptFlags.MANDATORY_SCRIPT_VERIFY_FLAGS)
         }
+    }
+
+    private suspend fun setup() {
+        val wallet =
+            Wallet.create(
+                secret,
+                serverInfo = serverInfo,
+                dbBuilder = dbBuilder,
+            )
+
+        signer = wallet.signer
+        addressProvider =
+            HDAddressProvider(
+                serverInfo,
+                wallet,
+                signer.accountDescriptor(),
+                getLastUsedIndex = {
+                    lastUsedIndex
+                },
+                updateLastUsedIndex = {
+                    lastUsedIndex = it
+                    true
+                },
+            )
     }
 }

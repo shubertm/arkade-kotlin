@@ -4,6 +4,7 @@ import com.arkade.core.toXOnlyPubKey
 import fr.acinq.bitcoin.OP_1
 import fr.acinq.bitcoin.OP_PUSHDATA
 import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.XonlyPublicKey
 
 /**
  * Constructs a P2TR (Pay-to-Taproot) `scriptPubKey` from a Taproot output key.
@@ -57,3 +58,5 @@ fun pubKeyFromTaprootDescriptor(descriptor: String): String {
             .toXOnlyPubKey()
     return pubKey.value.toHex()
 }
+
+fun XonlyPublicKey.taprootDescriptor(): String = "tr(${this.value.toHex()})"

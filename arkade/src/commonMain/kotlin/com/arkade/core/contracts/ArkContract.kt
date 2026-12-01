@@ -159,4 +159,10 @@ abstract class ArkContract(
     abstract fun getAdditionalData(): Map<String, String>
 
     abstract suspend fun toArkCoin(vtxo: Vtxo.Data): ArkCoin
+
+    enum class Purpose {
+        RECEIVE,
+        SEND_TO_SELF,
+        BOARDING,
+    }
 }

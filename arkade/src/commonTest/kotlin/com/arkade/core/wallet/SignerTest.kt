@@ -1,5 +1,6 @@
 package com.arkade.core.wallet
 
+import com.arkade.Test
 import com.arkade.core.bitcoin.finalizeWitnessInputs
 import com.arkade.core.bitcoin.getFullySignedTx
 import com.arkade.core.taproot.getTaprootScriptPubKey
@@ -18,7 +19,10 @@ import fr.acinq.bitcoin.TxOut
 import fr.acinq.bitcoin.psbt.Psbt
 import kotlin.test.assertTrue
 
-open class SignerTest {
+abstract class SignerTest : Test() {
+    @kotlin.test.Test
+    abstract fun should_sign_transaction_successfully()
+
     suspend fun testSigningTransaction(
         descriptor: String,
         signer: Signer,

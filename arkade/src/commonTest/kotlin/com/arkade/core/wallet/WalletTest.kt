@@ -1,6 +1,5 @@
 package com.arkade.core.wallet
 
-import androidx.room.RoomDatabase
 import com.arkade.core.ArkServerInfo
 import com.arkade.core.assets.Asset
 import com.arkade.core.bitcoin.Address
@@ -44,8 +43,6 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 
 expect abstract class WalletTest() : com.arkade.Test {
-    val dbBuilder: RoomDatabase.Builder<Database>
-
     @Test
     abstract fun should_create_wallet_successfully()
 
@@ -122,7 +119,7 @@ class SingleKeyWalletTest : WalletTest() {
 
             wallet.save()
 
-            val loadedWallet = assertNotNull(Wallet.loadById(wallet.id, dbBuilder))
+            val loadedWallet = assertNotNull(Wallet.loadById(wallet.id, serverInfo, dbBuilder))
 
             assertEquals(wallet.id, loadedWallet.id)
             assertEquals(wallet.secret, loadedWallet.secret)
@@ -132,7 +129,7 @@ class SingleKeyWalletTest : WalletTest() {
 
             loadedWallet.delete()
 
-            assertEquals(null, Wallet.loadById(wallet.id, dbBuilder))
+            assertEquals(null, Wallet.loadById(wallet.id, serverInfo, dbBuilder))
         }
     }
 
@@ -156,7 +153,7 @@ class SingleKeyWalletTest : WalletTest() {
 
             val repo: WalletRepo = ArkadeDI.arkadeKoin.get { parametersOf(dbBuilder) }
 
-            val loadedWallets = repo.loadWallets().filter { w -> w.type == Wallet.Type.SINGLE_KEY }
+            val loadedWallets = repo.loadWallets(serverInfo).filter { w -> w.type == Wallet.Type.SINGLE_KEY }
 
             assertEquals(wallets.size, loadedWallets.size)
 
@@ -212,7 +209,7 @@ class SingleKeyWalletTest : WalletTest() {
 
             contractsJson.forEachIndexed { index, contractJson ->
                 val (contract, state) = contractFromJson(contractJson, wallet.id)
-                wallet.saveContract(contract, state, Network.TESTNET)
+                wallet.saveContract(contract, state)
                 val contracts = wallet.getContracts()
                 assertEquals(index + 1, contracts.size)
 
@@ -291,7 +288,7 @@ class SingleKeyWalletTest : WalletTest() {
             val intentsJson =
                 assertNotNull(invalidIntentsJsonArray, "Missing valid test contracts")
 
-            intentsJson.forEachIndexed { index, intentJson ->
+            intentsJson.forEach { intentJson ->
                 val exception =
                     assertFailsWith<IllegalArgumentException> {
                         intentFromJson(intentJson, "test-wallet")
@@ -333,7 +330,7 @@ class HDWalletTest : WalletTest() {
 
             wallet.save()
 
-            val loadedWallet = assertNotNull(Wallet.loadById(wallet.id, dbBuilder))
+            val loadedWallet = assertNotNull(Wallet.loadById(wallet.id, serverInfo, dbBuilder))
 
             assertEquals(wallet.id, loadedWallet.id)
             assertEquals(wallet.secret, loadedWallet.secret)
@@ -344,7 +341,7 @@ class HDWalletTest : WalletTest() {
 
             val (_, fingerprint) = masterKeyFromSecret(secret)
 
-            val loadedWallet2 = assertNotNull(Wallet.loadByFingerprint(fingerprint, dbBuilder))
+            val loadedWallet2 = assertNotNull(Wallet.loadByFingerprint(fingerprint, serverInfo, dbBuilder))
             assertEquals(fingerprint, loadedWallet2.fingerprint())
             assertEquals(wallet.id, loadedWallet2.id)
             assertEquals(wallet.secret, loadedWallet2.secret)
@@ -355,13 +352,13 @@ class HDWalletTest : WalletTest() {
 
             loadedWallet.updateLastUsedIndex(1)
 
-            val loadedWallet3 = assertNotNull(Wallet.loadById(loadedWallet.id, dbBuilder))
+            val loadedWallet3 = assertNotNull(Wallet.loadById(loadedWallet.id, serverInfo, dbBuilder))
 
             assertEquals(1, loadedWallet3.lastUsedIndex)
 
             loadedWallet.delete()
 
-            assertEquals(null, Wallet.loadById(wallet.id, dbBuilder))
+            assertEquals(null, Wallet.loadById(wallet.id, serverInfo, dbBuilder))
         }
     }
 
@@ -385,7 +382,7 @@ class HDWalletTest : WalletTest() {
 
             val repo: WalletRepo = ArkadeDI.arkadeKoin.get { parametersOf(dbBuilder) }
 
-            val loadedWallets = repo.loadWallets().filter { w -> w.type == Wallet.Type.HD }
+            val loadedWallets = repo.loadWallets(serverInfo).filter { w -> w.type == Wallet.Type.HD }
 
             assertEquals(wallets.size, loadedWallets.size)
 
@@ -444,7 +441,7 @@ class HDWalletTest : WalletTest() {
 
             contractsJson.forEachIndexed { index, contractJson ->
                 val (contract, state) = contractFromJson(contractJson, wallet.id)
-                wallet.saveContract(contract, state, Network.TESTNET)
+                wallet.saveContract(contract, state)
                 val contracts = wallet.getContracts()
                 assertEquals(index + 1, contracts.size)
 
@@ -482,7 +479,7 @@ class HDWalletTest : WalletTest() {
     @Test
     fun should_load_null_wallet_for_nonexistent_fingerprint() {
         runTest {
-            val wallet = Wallet.loadByFingerprint("00000000", dbBuilder)
+            val wallet = Wallet.loadByFingerprint("00000000", serverInfo, dbBuilder)
             assertEquals(null, wallet)
         }
     }

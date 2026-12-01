@@ -1,5 +1,16 @@
 package com.arkade.core.wallet.addresses
 
+import com.arkade.core.ArkServerInfo
+import com.arkade.core.bitcoin.Network
+import com.arkade.core.contracts.ArkBoardingContract
+import com.arkade.core.contracts.ArkContract
+import com.arkade.core.contracts.ArkPaymentContract
+import com.arkade.core.contracts.ContractState
+import com.arkade.core.contracts.UnknownArkContract
+import com.arkade.core.contracts.VHTLCContract
+import com.arkade.core.taproot.taprootDescriptor
+import com.arkade.core.wallet.Wallet
+import com.arkade.storage.db.entities.ContractEntity
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -17,6 +28,8 @@ import kotlinx.coroutines.sync.withLock
  * @param updateLastUsedIndex Persists a new last-used index; defaults to a no-op.
  */
 class HDAddressProvider(
+    private val serverInfo: ArkServerInfo,
+    private val wallet: Wallet,
     private val accountDescriptor: String,
     private val getLastUsedIndex: () -> Int,
     private val updateLastUsedIndex: suspend (Int) -> Boolean,
@@ -57,6 +70,40 @@ class HDAddressProvider(
         return descriptor == expectedDescriptor
     }
 
+    override suspend fun getNextContract(
+        purpose: ArkContract.Purpose,
+        state: ContractState,
+        inputContracts: List<ArkContract>,
+    ): Pair<ArkContract, ContractEntity> {
+        val signingDescriptor = getNextSigningDescriptor()
+        val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
+
+        val (contract, state) =
+            when (purpose) {
+                ArkContract.Purpose.BOARDING -> {
+                    ArkBoardingContract(
+                        "",
+                        serverDescriptor,
+                        signingDescriptor,
+                        serverInfo.boardingExitDelay.inWholeSeconds,
+                    ) to state
+                }
+                ArkContract.Purpose.SEND_TO_SELF -> sendToSelfContract(inputContracts)
+                else ->
+                    ArkPaymentContract(
+                        "",
+                        serverDescriptor,
+                        signingDescriptor,
+                        serverInfo.unilateralExitDelay.inWholeSeconds,
+                    ) to state
+            }
+        val entity = ContractEntity.fromContract(contract, state, serverInfo.network)
+        if (contract is UnknownArkContract) {
+            entity.metadata = mapOf("Source" to "sweep-destination")
+        }
+        return contract to entity
+    }
+
     /**
      * Derives the descriptor for a given index by replacing the wildcard `/‍*` in
      * [accountDescriptor] with `/<index>`.
@@ -69,4 +116,69 @@ class HDAddressProvider(
         accountDescriptor: String,
         index: Int,
     ): String = accountDescriptor.replace("/*", "/$index")
+
+    private suspend fun sendToSelfContract(inputContracts: List<ArkContract>): Pair<ArkContract, ContractState> {
+        val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
+        val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds
+        val recycledDescriptor = tryGetRecyclableDescriptor(inputContracts, serverInfo.network)
+
+        return if (recycledDescriptor != null) {
+            ArkPaymentContract(
+                "",
+                serverDescriptor,
+                recycledDescriptor,
+                unilateralExitDelay,
+            ) to ContractState.INACTIVE
+        } else {
+            ArkPaymentContract(
+                "",
+                serverDescriptor,
+                getNextSigningDescriptor(),
+                unilateralExitDelay,
+            ) to ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE
+        }
+    }
+
+    private suspend fun tryGetRecyclableDescriptor(
+        inputContracts: List<ArkContract>,
+        network: Network,
+    ): String? {
+        if (inputContracts.isEmpty()) return null
+
+        val inputScripts =
+            inputContracts
+                .map { contract ->
+                    contract.getScriptPubKey(network)
+                }.distinct()
+                .toTypedArray()
+
+        val storedContracts = wallet.getContractEntities(inputScripts)
+
+        val noRecyclableScripts =
+            storedContracts
+                .filter { contract ->
+                    contract.state == ContractState.ACTIVE || contract.metadata["Source"]?.startsWith("invoice:") == true
+                }.map { contract -> contract.scriptPubKey }
+                .toHashSet()
+
+        inputContracts.filterIsInstance<ArkPaymentContract>().forEach { contract ->
+            if (noRecyclableScripts.contains(contract.getScriptPubKey(network))) return@forEach
+
+            if (isOurDescriptor(contract.userDescriptor)) {
+                return contract.userDescriptor
+            }
+        }
+
+        inputContracts.filterIsInstance<VHTLCContract>().forEach { contract ->
+            if (noRecyclableScripts.contains(contract.getScriptPubKey(network))) return@forEach
+
+            if (isOurDescriptor(contract.receiverDescriptor)) {
+                return contract.receiverDescriptor
+            }
+            if (isOurDescriptor(contract.senderDescriptor)) {
+                return contract.senderDescriptor
+            }
+        }
+        return null
+    }
 }
