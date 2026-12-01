@@ -1,6 +1,5 @@
 package com.arkade.core.wallet
 
-import com.arkade.Test
 import com.arkade.core.bitcoin.finalizeWitnessInputs
 import com.arkade.core.bitcoin.getFullySignedTx
 import com.arkade.core.taproot.getTaprootScriptPubKey
@@ -17,11 +16,21 @@ import fr.acinq.bitcoin.Transaction
 import fr.acinq.bitcoin.TxIn
 import fr.acinq.bitcoin.TxOut
 import fr.acinq.bitcoin.psbt.Psbt
+import kotlin.test.Test
 import kotlin.test.assertTrue
 
-abstract class SignerTest : Test() {
-    @kotlin.test.Test
+abstract class SignerTest : com.arkade.Test() {
+    @Test
     abstract fun should_sign_transaction_successfully()
+
+    @Test
+    abstract fun should_sign_message_using_schnorr_correctly()
+
+    @Test
+    abstract fun should_generate_different_nonces_for_the_same_descriptor_and_signing_session()
+
+    @Test
+    abstract fun should_create_partial_musig2_signature_successfully()
 
     suspend fun testSigningTransaction(
         descriptor: String,

@@ -43,7 +43,7 @@ class HDSignerTest : SignerTest() {
     }
 
     @Test
-    fun should_sign_message_using_schnorr_correctly() {
+    override fun should_sign_message_using_schnorr_correctly() {
         runTest {
             setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
@@ -52,38 +52,7 @@ class HDSignerTest : SignerTest() {
     }
 
     @Test
-    fun should_sign_transaction_with_different_descriptors() {
-        runTest {
-            setup()
-            val descriptors = hashSetOf<String>()
-            for (i in 0..10) {
-                val descriptor = addressProvider.getNextSigningDescriptor()
-                assertTrue(descriptors.add(descriptor))
-                testSigningTransaction(descriptor, signer)
-            }
-        }
-    }
-
-    @Test
-    fun should_fail_generating_new_descriptor_when_update_last_used_index_fails() {
-        runTest {
-            val wallet = Wallet.create(secret, serverInfo = serverInfo, dbBuilder = dbBuilder)
-            val failingProvider =
-                HDAddressProvider(
-                    serverInfo,
-                    wallet,
-                    wallet.signer.accountDescriptor(),
-                    getLastUsedIndex = { 0 },
-                    updateLastUsedIndex = { false },
-                )
-            assertFailsWith<IllegalStateException> {
-                failingProvider.getNextSigningDescriptor()
-            }
-        }
-    }
-
-    @Test
-    fun should_generate_different_nonces_for_the_same_descriptor_and_signing_session() {
+    override fun should_generate_different_nonces_for_the_same_descriptor_and_signing_session() {
         runTest {
             setup()
             var prevSecNonce: SecretNonce? = null
@@ -113,7 +82,7 @@ class HDSignerTest : SignerTest() {
     }
 
     @Test
-    fun should_create_partial_musig2_signature_successfully() {
+    override fun should_create_partial_musig2_signature_successfully() {
         runTest {
             setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
@@ -192,6 +161,37 @@ class HDSignerTest : SignerTest() {
 
             val signedTx = tx.updateWitness(0, Script.witnessKeyPathPay2tr(completeSig))
             signedTx.correctlySpends(mapOf(outpoint to prevTxOut), ScriptFlags.MANDATORY_SCRIPT_VERIFY_FLAGS)
+        }
+    }
+
+    @Test
+    fun should_sign_transaction_with_different_descriptors() {
+        runTest {
+            setup()
+            val descriptors = hashSetOf<String>()
+            for (i in 0..10) {
+                val descriptor = addressProvider.getNextSigningDescriptor()
+                assertTrue(descriptors.add(descriptor))
+                testSigningTransaction(descriptor, signer)
+            }
+        }
+    }
+
+    @Test
+    fun should_fail_generating_new_descriptor_when_update_last_used_index_fails() {
+        runTest {
+            val wallet = Wallet.create(secret, serverInfo = serverInfo, dbBuilder = dbBuilder)
+            val failingProvider =
+                HDAddressProvider(
+                    serverInfo,
+                    wallet,
+                    wallet.signer.accountDescriptor(),
+                    getLastUsedIndex = { 0 },
+                    updateLastUsedIndex = { false },
+                )
+            assertFailsWith<IllegalStateException> {
+                failingProvider.getNextSigningDescriptor()
+            }
         }
     }
 

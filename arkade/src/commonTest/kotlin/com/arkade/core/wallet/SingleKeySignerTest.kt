@@ -38,7 +38,7 @@ class SingleKeySignerTest : SignerTest() {
     }
 
     @Test
-    fun should_sign_message_using_schnorr_correctly() {
+    override fun should_sign_message_using_schnorr_correctly() {
         runTest {
             setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
@@ -47,7 +47,7 @@ class SingleKeySignerTest : SignerTest() {
     }
 
     @Test
-    fun should_generate_different_nonces_for_the_same_descriptor_and_signing_session() {
+    override fun should_generate_different_nonces_for_the_same_descriptor_and_signing_session() {
         runTest {
             setup()
             var prevSecNonce: SecretNonce? = null
@@ -77,7 +77,7 @@ class SingleKeySignerTest : SignerTest() {
     }
 
     @Test
-    fun should_create_partial_musig2_signature_successfully() {
+    override fun should_create_partial_musig2_signature_successfully() {
         runTest {
             setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
