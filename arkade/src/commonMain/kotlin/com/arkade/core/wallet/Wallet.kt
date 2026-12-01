@@ -10,8 +10,8 @@ import com.arkade.core.encodePubKeyByNetwork
 import com.arkade.core.intents.ArkIntent
 import com.arkade.core.intents.IntentState
 import com.arkade.core.vtxos.Vtxo
-import com.arkade.core.wallet.addresses.WalletAddressManager
-import com.arkade.core.wallet.signer.WalletSignerManager
+import com.arkade.core.wallet.addresses.AddressManager
+import com.arkade.core.wallet.signer.SignerManager
 import com.arkade.di.ArkadeDI
 import com.arkade.repositories.wallet.WalletRepo
 import com.arkade.storage.db.Database
@@ -28,8 +28,8 @@ import kotlinx.coroutines.withContext
 import org.koin.core.parameter.parametersOf
 
 interface Wallet :
-    WalletSignerManager,
-    WalletAddressManager,
+    SignerManager,
+    AddressManager,
     ContractManager {
     val id: String
     val secret: String

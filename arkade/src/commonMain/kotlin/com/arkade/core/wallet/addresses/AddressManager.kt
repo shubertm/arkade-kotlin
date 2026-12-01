@@ -1,5 +1,5 @@
 package com.arkade.core.wallet.addresses
 
-interface WalletAddressManager {
+interface AddressManager {
     val addressProvider: AddressProvider
 }
