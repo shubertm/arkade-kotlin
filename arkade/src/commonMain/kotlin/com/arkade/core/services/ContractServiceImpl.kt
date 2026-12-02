@@ -5,12 +5,14 @@ import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ContractState
 import com.arkade.core.events.EventHandler
 import com.arkade.core.events.NewContractActionEvent
+import com.arkade.core.taproot.taprootDescriptor
 import com.arkade.core.wallet.Wallet
 import com.arkade.network.ArkadeClient
 import com.arkade.repositories.contracts.ContractRepo
 import com.arkade.utils.Log
 import com.arkade.utils.debug
 import com.arkade.utils.info
+import com.arkade.utils.warning
 
 class ContractServiceImpl(
     private val wallet: Wallet,
@@ -39,7 +41,24 @@ class ContractServiceImpl(
         state: ContractState,
         metadata: Map<String, String>,
     ) {
-        TODO("Not yet implemented")
+        Log.debug(LOG_TAG, "Importing contract for wallet ${wallet.id} with state $state")
+
+        val contractServerDescriptor = contract.serverDescriptor
+        if (contractServerDescriptor != null && contractServerDescriptor != wallet.serverInfo.signerPubKey.taprootDescriptor()) {
+            Log.warning(LOG_TAG, "Cannot import contract for wallet ${wallet.id}: server key mismatch")
+            throw UnsupportedOperationException("Cannot import contract with different server key")
+        }
+
+        wallet.saveContract(contract, state, metadata)
+
+        val newContractActionEvent = NewContractActionEvent(contract)
+        eventHandlers.safelyHandleEvent(newContractActionEvent)
+        Log.info(
+            LOG_TAG,
+            "Imported contract for wallet ${wallet.id} (tyoe=${contract.type}, script=${contract.getScriptPubKey(
+                wallet.serverInfo.network,
+            )})",
+        )
     }
 
     private suspend fun deriveContract(

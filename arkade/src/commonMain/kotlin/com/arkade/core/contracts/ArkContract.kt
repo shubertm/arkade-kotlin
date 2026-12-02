@@ -30,7 +30,7 @@ import fr.acinq.bitcoin.Script
  */
 abstract class ArkContract(
     val walletId: String,
-    protected val serverDescriptor: String?,
+    val serverDescriptor: String?,
 ) {
     /**
      * The contract type identifier used for serialization and parser dispatch.
