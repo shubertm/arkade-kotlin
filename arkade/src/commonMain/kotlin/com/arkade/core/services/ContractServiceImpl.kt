@@ -1,9 +1,11 @@
 package com.arkade.core.services
 
+import com.arkade.core.EventHandlingExtensions.safelyHandleEvent
 import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ContractState
+import com.arkade.core.events.EventHandler
+import com.arkade.core.events.NewContractActionEvent
 import com.arkade.core.wallet.Wallet
-import com.arkade.core.wallet.addresses.AddressProvider
 import com.arkade.network.ArkadeClient
 import com.arkade.repositories.contracts.ContractRepo
 import com.arkade.utils.Log
@@ -14,6 +16,7 @@ class ContractServiceImpl(
     private val wallet: Wallet,
     client: ArkadeClient,
     contractRepo: ContractRepo,
+    private val eventHandlers: Iterable<EventHandler<NewContractActionEvent>>,
 ) : ContractService {
     override suspend fun derive(
         walletId: String,
@@ -47,12 +50,14 @@ class ContractServiceImpl(
         metadata: Map<String, String>,
     ): ArkContract {
         Log.debug(LOG_TAG, "Deriving $purpose contract for wallet $walletId with state $state, inputContracts: ${inputContracts.size}")
-        val addressProvider: AddressProvider = wallet.addressProvider
-        val (contract, entity) = addressProvider.getNextContract(purpose, state, inputContracts)
+
+        val (contract, entity) = wallet.addressProvider.getNextContract(purpose, state, inputContracts)
 
         wallet.saveContract(contract, state, metadata)
 
-        // Handle new contract event in wallet
+        val newContractActionEvent = NewContractActionEvent(contract)
+        eventHandlers.safelyHandleEvent(newContractActionEvent)
+
         Log.info(LOG_TAG, "Derived $purpose contract for wallet $walletId (type=${entity.type}, script=${entity.scriptPubKey})")
 
         return contract
