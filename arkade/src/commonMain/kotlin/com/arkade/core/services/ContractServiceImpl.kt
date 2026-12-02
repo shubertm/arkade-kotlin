@@ -7,8 +7,6 @@ import com.arkade.core.events.EventHandler
 import com.arkade.core.events.NewContractActionEvent
 import com.arkade.core.taproot.taprootDescriptor
 import com.arkade.core.wallet.Wallet
-import com.arkade.network.ArkadeClient
-import com.arkade.repositories.contracts.ContractRepo
 import com.arkade.utils.Log
 import com.arkade.utils.debug
 import com.arkade.utils.info
@@ -16,27 +14,22 @@ import com.arkade.utils.warning
 
 class ContractServiceImpl(
     private val wallet: Wallet,
-    client: ArkadeClient,
-    contractRepo: ContractRepo,
     private val eventHandlers: Iterable<EventHandler<NewContractActionEvent>>,
 ) : ContractService {
     override suspend fun derive(
-        walletId: String,
         purpose: ArkContract.Purpose,
         state: ContractState,
         metadata: Map<String, String>,
-    ): ArkContract = deriveContract(walletId, purpose, emptyList(), state, metadata)
+    ): ArkContract = deriveContract(purpose, state, metadata = metadata)
 
     override suspend fun derive(
-        walletId: String,
         purpose: ArkContract.Purpose,
         inputContracts: List<ArkContract>,
         state: ContractState,
         metadata: Map<String, String>,
-    ): ArkContract = deriveContract(walletId, purpose, inputContracts, state, metadata)
+    ): ArkContract = deriveContract(purpose, state, inputContracts, metadata)
 
     override suspend fun import(
-        walletId: String,
         contract: ArkContract,
         state: ContractState,
         metadata: Map<String, String>,
@@ -62,13 +55,12 @@ class ContractServiceImpl(
     }
 
     private suspend fun deriveContract(
-        walletId: String,
         purpose: ArkContract.Purpose,
-        inputContracts: List<ArkContract>,
         state: ContractState,
-        metadata: Map<String, String>,
+        inputContracts: List<ArkContract>? = null,
+        metadata: Map<String, String>? = null,
     ): ArkContract {
-        Log.debug(LOG_TAG, "Deriving $purpose contract for wallet $walletId with state $state, inputContracts: ${inputContracts.size}")
+        Log.debug(LOG_TAG, "Deriving $purpose contract for wallet ${wallet.id} with state $state, inputContracts: ${inputContracts?.size}")
 
         val (contract, entity) = wallet.addressProvider.getNextContract(purpose, state, inputContracts)
 
@@ -77,7 +69,7 @@ class ContractServiceImpl(
         val newContractActionEvent = NewContractActionEvent(contract)
         eventHandlers.safelyHandleEvent(newContractActionEvent)
 
-        Log.info(LOG_TAG, "Derived $purpose contract for wallet $walletId (type=${entity.type}, script=${entity.scriptPubKey})")
+        Log.info(LOG_TAG, "Derived $purpose contract for wallet ${wallet.id} (type=${entity.type}, script=${entity.scriptPubKey})")
 
         return contract
     }

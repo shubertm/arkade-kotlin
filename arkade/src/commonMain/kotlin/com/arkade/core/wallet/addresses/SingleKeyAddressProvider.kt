@@ -56,7 +56,7 @@ class SingleKeyAddressProvider(
     override suspend fun getNextContract(
         purpose: ArkContract.Purpose,
         state: ContractState,
-        inputContracts: List<ArkContract>,
+        inputContracts: List<ArkContract>?,
     ): Pair<ArkContract, ContractEntity> {
         val signingDescriptor = getNextSigningDescriptor()
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()

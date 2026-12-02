@@ -73,7 +73,7 @@ class HDAddressProvider(
     override suspend fun getNextContract(
         purpose: ArkContract.Purpose,
         state: ContractState,
-        inputContracts: List<ArkContract>,
+        inputContracts: List<ArkContract>?,
     ): Pair<ArkContract, ContractEntity> {
         val signingDescriptor = getNextSigningDescriptor()
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
@@ -117,7 +117,7 @@ class HDAddressProvider(
         index: Int,
     ): String = accountDescriptor.replace("/*", "/$index")
 
-    private suspend fun sendToSelfContract(inputContracts: List<ArkContract>): Pair<ArkContract, ContractState> {
+    private suspend fun sendToSelfContract(inputContracts: List<ArkContract>?): Pair<ArkContract, ContractState> {
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
         val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds
         val recycledDescriptor = tryGetRecyclableDescriptor(inputContracts, serverInfo.network)
@@ -140,10 +140,10 @@ class HDAddressProvider(
     }
 
     private suspend fun tryGetRecyclableDescriptor(
-        inputContracts: List<ArkContract>,
+        inputContracts: List<ArkContract>?,
         network: Network,
     ): String? {
-        if (inputContracts.isEmpty()) return null
+        if (inputContracts.isNullOrEmpty()) return null
 
         val inputScripts =
             inputContracts
