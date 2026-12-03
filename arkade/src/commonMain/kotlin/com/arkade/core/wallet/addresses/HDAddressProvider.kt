@@ -10,7 +10,6 @@ import com.arkade.core.contracts.UnknownArkContract
 import com.arkade.core.contracts.VHTLCContract
 import com.arkade.core.taproot.taprootDescriptor
 import com.arkade.core.wallet.Wallet
-import com.arkade.storage.db.entities.ContractEntity
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -74,7 +73,7 @@ class HDAddressProvider(
         purpose: ArkContract.Purpose,
         state: ContractState,
         inputContracts: List<ArkContract>?,
-    ): Pair<ArkContract, ContractEntity> {
+    ): Triple<ArkContract, ContractState, Map<String, String>?> {
         val signingDescriptor = getNextSigningDescriptor()
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
 
@@ -97,11 +96,11 @@ class HDAddressProvider(
                         serverInfo.unilateralExitDelay.inWholeSeconds,
                     ) to state
             }
-        val entity = ContractEntity.fromContract(contract, state, serverInfo.network)
+        var metadata: Map<String, String>? = null
         if (contract is UnknownArkContract) {
-            entity.metadata = mapOf("Source" to "sweep-destination")
+            metadata = mapOf("Source" to "sweep-destination")
         }
-        return contract to entity
+        return Triple(contract, state, metadata)
     }
 
     /**

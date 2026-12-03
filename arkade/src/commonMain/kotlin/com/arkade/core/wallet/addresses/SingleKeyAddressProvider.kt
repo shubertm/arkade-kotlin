@@ -10,7 +10,6 @@ import com.arkade.core.contracts.UnknownArkContract
 import com.arkade.core.script.HashLockTapScript
 import com.arkade.core.secureRandom
 import com.arkade.core.taproot.taprootDescriptor
-import com.arkade.storage.db.entities.ContractEntity
 
 /**
  * [AddressProvider] for single-key wallets.
@@ -57,7 +56,7 @@ class SingleKeyAddressProvider(
         purpose: ArkContract.Purpose,
         state: ContractState,
         inputContracts: List<ArkContract>?,
-    ): Pair<ArkContract, ContractEntity> {
+    ): Triple<ArkContract, ContractState, Map<String, String>?> {
         val signingDescriptor = getNextSigningDescriptor()
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
         val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds
@@ -88,10 +87,11 @@ class SingleKeyAddressProvider(
                         HashLockTapScript.HashLockType.HASH160,
                     ) to state
             }
-        val entity = ContractEntity.fromContract(contract, state, serverInfo.network)
+
+        var metadata: Map<String, String>? = null
         if (contract is UnknownArkContract) {
-            entity.metadata = mapOf("Source" to "sweep-destination")
+            metadata = mapOf("Source" to "sweep-destination")
         }
-        return contract to entity
+        return Triple(contract, state, metadata)
     }
 }

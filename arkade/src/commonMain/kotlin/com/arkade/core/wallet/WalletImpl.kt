@@ -204,4 +204,10 @@ class WalletImpl(
         descriptor: String,
         message: ByteArray,
     ): ByteArray = signer.signMessage(descriptor, message)
+
+    override suspend fun getNextContract(
+        purpose: ArkContract.Purpose,
+        state: ContractState,
+        inputContracts: List<ArkContract>?,
+    ) = addressProvider.getNextContract(purpose, state, inputContracts)
 }

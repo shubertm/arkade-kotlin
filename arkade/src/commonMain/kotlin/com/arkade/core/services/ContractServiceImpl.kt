@@ -62,14 +62,22 @@ class ContractServiceImpl(
     ): ArkContract {
         Log.debug(LOG_TAG, "Deriving $purpose contract for wallet ${wallet.id} with state $state, inputContracts: ${inputContracts?.size}")
 
-        val (contract, entity) = wallet.addressProvider.getNextContract(purpose, state, inputContracts)
+        val (contract, state, meta) = wallet.getNextContract(purpose, state, inputContracts)
+
+        val metadata =
+            meta?.let {
+                metadata?.toMutableMap()?.also {
+                    it.putAll(it)
+                }
+            } ?: metadata
 
         wallet.saveContract(contract, state, metadata)
 
         val newContractActionEvent = NewContractActionEvent(contract)
         eventHandlers.safelyHandleEvent(newContractActionEvent)
 
-        Log.info(LOG_TAG, "Derived $purpose contract for wallet ${wallet.id} (type=${entity.type}, script=${entity.scriptPubKey})")
+        val scriptPubKey = contract.getScriptPubKey(wallet.serverInfo.network)
+        Log.info(LOG_TAG, "Derived $purpose contract for wallet ${wallet.id} (type=${contract.type}, script=$scriptPubKey)")
 
         return contract
     }

@@ -2,7 +2,6 @@ package com.arkade.core.wallet.addresses
 
 import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ContractState
-import com.arkade.storage.db.entities.ContractEntity
 
 /**
  * Provides wallet-specific output descriptors used for receiving funds and signing.
@@ -30,5 +29,5 @@ interface AddressProvider {
         purpose: ArkContract.Purpose,
         state: ContractState,
         inputContracts: List<ArkContract>?,
-    ): Pair<ArkContract, ContractEntity>
+    ): Triple<ArkContract, ContractState, Map<String, String>?>
 }
