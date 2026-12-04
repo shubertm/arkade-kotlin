@@ -10,6 +10,7 @@ import com.arkade.core.contracts.UnknownArkContract
 import com.arkade.core.script.HashLockTapScript
 import com.arkade.core.secureRandom
 import com.arkade.core.taproot.taprootDescriptor
+import com.arkade.core.toBlockHeight
 
 /**
  * [AddressProvider] for single-key wallets.
@@ -59,7 +60,7 @@ class SingleKeyAddressProvider(
     ): Triple<ArkContract, ContractState, Map<String, String>?> {
         val signingDescriptor = getNextSigningDescriptor()
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
-        val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds
+        val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight()
 
         val (contract: ArkContract, state: ContractState) =
             when (purpose) {
@@ -68,7 +69,7 @@ class SingleKeyAddressProvider(
                         "",
                         serverDescriptor,
                         signingDescriptor,
-                        serverInfo.boardingExitDelay.inWholeSeconds,
+                        serverInfo.boardingExitDelay.inWholeSeconds.toBlockHeight(),
                     ) to state
                 ArkContract.Purpose.SEND_TO_SELF ->
                     ArkPaymentContract(

@@ -19,14 +19,14 @@ class ContractServiceImpl(
     override suspend fun derive(
         purpose: ArkContract.Purpose,
         state: ContractState,
-        metadata: Map<String, String>,
+        metadata: Map<String, String>?,
     ): ArkContract = deriveContract(purpose, state, metadata = metadata)
 
     override suspend fun derive(
         purpose: ArkContract.Purpose,
-        inputContracts: List<ArkContract>,
         state: ContractState,
-        metadata: Map<String, String>,
+        inputContracts: List<ArkContract>,
+        metadata: Map<String, String>?,
     ): ArkContract = deriveContract(purpose, state, inputContracts, metadata)
 
     override suspend fun import(

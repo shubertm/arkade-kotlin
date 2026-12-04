@@ -9,6 +9,7 @@ import com.arkade.core.contracts.ContractState
 import com.arkade.core.contracts.UnknownArkContract
 import com.arkade.core.contracts.VHTLCContract
 import com.arkade.core.taproot.taprootDescriptor
+import com.arkade.core.toBlockHeight
 import com.arkade.core.wallet.Wallet
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -84,7 +85,7 @@ class HDAddressProvider(
                         "",
                         serverDescriptor,
                         signingDescriptor,
-                        serverInfo.boardingExitDelay.inWholeSeconds,
+                        serverInfo.boardingExitDelay.inWholeSeconds.toBlockHeight(),
                     ) to state
                 }
                 ArkContract.Purpose.SEND_TO_SELF -> sendToSelfContract(inputContracts)
@@ -93,7 +94,7 @@ class HDAddressProvider(
                         "",
                         serverDescriptor,
                         signingDescriptor,
-                        serverInfo.unilateralExitDelay.inWholeSeconds,
+                        serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight(),
                     ) to state
             }
         var metadata: Map<String, String>? = null
@@ -118,7 +119,7 @@ class HDAddressProvider(
 
     private suspend fun sendToSelfContract(inputContracts: List<ArkContract>?): Pair<ArkContract, ContractState> {
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
-        val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds
+        val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight()
         val recycledDescriptor = tryGetRecyclableDescriptor(inputContracts, serverInfo.network)
 
         return if (recycledDescriptor != null) {

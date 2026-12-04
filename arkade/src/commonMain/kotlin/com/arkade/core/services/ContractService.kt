@@ -7,14 +7,14 @@ interface ContractService {
     suspend fun derive(
         purpose: ArkContract.Purpose,
         state: ContractState,
-        metadata: Map<String, String>,
+        metadata: Map<String, String>? = null,
     ): ArkContract
 
     suspend fun derive(
         purpose: ArkContract.Purpose,
-        inputContracts: List<ArkContract>,
         state: ContractState,
-        metadata: Map<String, String>,
+        inputContracts: List<ArkContract>,
+        metadata: Map<String, String>? = null,
     ): ArkContract
 
     suspend fun import(
