@@ -57,7 +57,7 @@ class ContractRepoImpl(
     override suspend fun get(scriptPubKey: String): ArkContract {
         val contractEntity = storage.get(scriptPubKey)
         requireNotNull(contractEntity) { "Contract not found" }
-        return contractParser.parse(contractEntity.additionalData, contractEntity.type, contractEntity.walletId)
+        return contractParser.parse(contractEntity.walletId, contractEntity.type, contractEntity.additionalData)
     }
 
     /**
@@ -73,6 +73,9 @@ class ContractRepoImpl(
         contractTypes: Array<String>?,
         state: ContractState?,
     ): List<ArkContract> {
+        val walletIds = walletIds ?: emptyArray()
+        val scripts = scripts ?: emptyArray()
+        val contractTypes = contractTypes ?: emptyArray()
         val contractEntities =
             storage.getAll(
                 walletIds,
@@ -81,7 +84,7 @@ class ContractRepoImpl(
                 state,
             )
         return contractEntities.map {
-            contractParser.parse(it.additionalData, it.type, it.walletId)
+            contractParser.parse(it.walletId, it.type, it.additionalData)
         }
     }
 
@@ -98,6 +101,8 @@ class ContractRepoImpl(
         contractTypes: Array<String>?,
         state: ContractState?,
     ): List<ArkContract> {
+        val scripts = scripts ?: emptyArray()
+        val contractTypes = contractTypes ?: emptyArray()
         val contractEntities =
             storage.getAll(
                 walletId,
@@ -106,7 +111,7 @@ class ContractRepoImpl(
                 state,
             )
         return contractEntities.map {
-            contractParser.parse(it.additionalData, it.type, it.walletId)
+            contractParser.parse(it.walletId, it.type, it.additionalData)
         }
     }
 
@@ -115,7 +120,11 @@ class ContractRepoImpl(
         scripts: Array<String>?,
         contractTypes: Array<String>?,
         state: ContractState?,
-    ): List<ContractEntity> = storage.getAll(walletId, scripts, contractTypes, state)
+    ): List<ContractEntity> {
+        val scripts = scripts ?: emptyArray()
+        val contractTypes = contractTypes ?: emptyArray()
+        return storage.getAll(walletId, scripts, contractTypes, state)
+    }
 
     /**
      * Deletes all [ContractEntity] rows for the given wallet from storage.

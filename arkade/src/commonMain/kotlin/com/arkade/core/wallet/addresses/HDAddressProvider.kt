@@ -82,7 +82,7 @@ class HDAddressProvider(
             when (purpose) {
                 ArkContract.Purpose.BOARDING -> {
                     ArkBoardingContract(
-                        "",
+                        wallet.id,
                         serverDescriptor,
                         signingDescriptor,
                         serverInfo.boardingExitDelay.inWholeSeconds.toBlockHeight(),
@@ -91,7 +91,7 @@ class HDAddressProvider(
                 ArkContract.Purpose.SEND_TO_SELF -> sendToSelfContract(inputContracts)
                 else ->
                     ArkPaymentContract(
-                        "",
+                        wallet.id,
                         serverDescriptor,
                         signingDescriptor,
                         serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight(),
@@ -124,14 +124,14 @@ class HDAddressProvider(
 
         return if (recycledDescriptor != null) {
             ArkPaymentContract(
-                "",
+                wallet.id,
                 serverDescriptor,
                 recycledDescriptor,
                 unilateralExitDelay,
             ) to ContractState.INACTIVE
         } else {
             ArkPaymentContract(
-                "",
+                wallet.id,
                 serverDescriptor,
                 getNextSigningDescriptor(),
                 unilateralExitDelay,
@@ -154,7 +154,7 @@ class HDAddressProvider(
 
         val storedContracts = wallet.getContractEntities(inputScripts)
 
-        val noRecyclableScripts =
+        val nonRecyclableScripts =
             storedContracts
                 .filter { contract ->
                     contract.state == ContractState.ACTIVE || contract.metadata["Source"]?.startsWith("invoice:") == true
@@ -162,7 +162,7 @@ class HDAddressProvider(
                 .toHashSet()
 
         inputContracts.filterIsInstance<ArkPaymentContract>().forEach { contract ->
-            if (noRecyclableScripts.contains(contract.getScriptPubKey(network))) return@forEach
+            if (nonRecyclableScripts.contains(contract.getScriptPubKey(network))) return@forEach
 
             if (isOurDescriptor(contract.userDescriptor)) {
                 return contract.userDescriptor
@@ -170,7 +170,7 @@ class HDAddressProvider(
         }
 
         inputContracts.filterIsInstance<VHTLCContract>().forEach { contract ->
-            if (noRecyclableScripts.contains(contract.getScriptPubKey(network))) return@forEach
+            if (nonRecyclableScripts.contains(contract.getScriptPubKey(network))) return@forEach
 
             if (isOurDescriptor(contract.receiverDescriptor)) {
                 return contract.receiverDescriptor

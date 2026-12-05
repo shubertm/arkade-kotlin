@@ -11,6 +11,7 @@ import com.arkade.core.script.HashLockTapScript
 import com.arkade.core.secureRandom
 import com.arkade.core.taproot.taprootDescriptor
 import com.arkade.core.toBlockHeight
+import com.arkade.core.wallet.Wallet
 
 /**
  * [AddressProvider] for single-key wallets.
@@ -23,6 +24,7 @@ import com.arkade.core.toBlockHeight
  */
 class SingleKeyAddressProvider(
     private val serverInfo: ArkServerInfo,
+    private val wallet: Wallet,
     private val accountDescriptor: String,
 ) : AddressProvider {
     /**
@@ -66,21 +68,21 @@ class SingleKeyAddressProvider(
             when (purpose) {
                 ArkContract.Purpose.BOARDING ->
                     ArkBoardingContract(
-                        "",
+                        wallet.id,
                         serverDescriptor,
                         signingDescriptor,
                         serverInfo.boardingExitDelay.inWholeSeconds.toBlockHeight(),
                     ) to state
                 ArkContract.Purpose.SEND_TO_SELF ->
                     ArkPaymentContract(
-                        "",
+                        wallet.id,
                         serverDescriptor,
                         signingDescriptor,
                         unilateralExitDelay,
                     ) to ContractState.ACTIVE
                 else ->
                     HashLockedArkPaymentContract(
-                        "",
+                        wallet.id,
                         serverDescriptor,
                         signingDescriptor,
                         unilateralExitDelay,

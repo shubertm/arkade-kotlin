@@ -26,6 +26,16 @@ class ArkContractParserImpl {
         registerParser(
             GenericArkContractParser(ArkBoardingContract.TYPE, ArkBoardingContract::parse),
         )
+        registerParser(
+            GenericArkContractParser(
+                HashLockedArkPaymentContract.TYPE,
+                HashLockedArkPaymentContract::parse,
+            ),
+        )
+        registerParser(
+            GenericArkContractParser(ArkPaymentContract.TYPE, ArkPaymentContract::parse),
+        )
+        registerParser(GenericArkContractParser(VHTLCContract.TYPE, VHTLCContract::parse))
     }
 
     /**
@@ -37,14 +47,14 @@ class ArkContractParserImpl {
      * @throws IllegalArgumentException if no parser is registered for [type].
      */
     fun parse(
-        contractData: Map<String, String>,
-        type: String,
         walletId: String,
+        type: String,
+        contractData: Map<String, String>,
     ): ArkContract {
         val parser =
             parsers.find { it.type == type }
                 ?: throw IllegalArgumentException("Unknown contract type: $type")
-        return parser.parse(contractData, walletId)
+        return parser.parse(walletId, contractData)
     }
 
     /**
@@ -59,8 +69,8 @@ class ArkContractParserImpl {
      *   the `arkcontract` type key is missing, or no parser is registered for the type.
      */
     fun parse(
-        contract: String,
         walletId: String,
+        contract: String,
     ): ArkContract {
         require(contract.startsWith(ARK_CONTRACT)) {
             "Invalid contract format: $contract. Must start with '$ARK_CONTRACT'"
@@ -68,7 +78,7 @@ class ArkContractParserImpl {
         val data = getAdditionalData(contract)
         val type = data[ARK_CONTRACT]
         requireNotNull(type) { "Contract type not found in additional data" }
-        return parse(data, type, walletId)
+        return parse(walletId, type, data)
     }
 
     /**

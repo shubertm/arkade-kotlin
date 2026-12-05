@@ -26,9 +26,9 @@ class ContractStorageImpl(
     override suspend fun get(scriptPubKey: String): ContractEntity? = contractDao.get(scriptPubKey)
 
     override suspend fun getAll(
-        walletIds: Array<String>?,
-        scripts: Array<String>?,
-        contractTypes: Array<String>?,
+        walletIds: Array<String>,
+        scripts: Array<String>,
+        contractTypes: Array<String>,
         state: ContractState?,
     ): List<ContractEntity> =
         contractDao.getAll(
@@ -40,8 +40,8 @@ class ContractStorageImpl(
 
     override suspend fun getAll(
         walletId: String,
-        scripts: Array<String>?,
-        contractTypes: Array<String>?,
+        scripts: Array<String>,
+        contractTypes: Array<String>,
         state: ContractState?,
     ): List<ContractEntity> =
         contractDao.getAll(

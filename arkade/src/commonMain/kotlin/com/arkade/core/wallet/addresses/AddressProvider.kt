@@ -28,6 +28,6 @@ interface AddressProvider {
     suspend fun getNextContract(
         purpose: ArkContract.Purpose,
         state: ContractState,
-        inputContracts: List<ArkContract>?,
+        inputContracts: List<ArkContract>? = null,
     ): Triple<ArkContract, ContractState, Map<String, String>?>
 }

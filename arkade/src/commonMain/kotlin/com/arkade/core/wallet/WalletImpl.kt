@@ -48,7 +48,7 @@ class WalletImpl(
      */
     override val addressProvider: AddressProvider =
         when (type) {
-            Wallet.Type.SINGLE_KEY -> SingleKeyAddressProvider(serverInfo, accountDescriptor)
+            Wallet.Type.SINGLE_KEY -> SingleKeyAddressProvider(serverInfo, this, accountDescriptor)
             Wallet.Type.HD ->
                 HDAddressProvider(
                     serverInfo,

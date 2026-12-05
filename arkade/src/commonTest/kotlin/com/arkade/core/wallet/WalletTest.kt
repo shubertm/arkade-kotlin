@@ -571,7 +571,7 @@ private fun contractFromJson(
             val value = entry.value
             key to value.jsonPrimitive.content
         }
-    return ArkContractParserImpl().parse(data, type, walletId) to state
+    return ArkContractParserImpl().parse(walletId, type, data) to state
 }
 
 private fun intentFromJson(

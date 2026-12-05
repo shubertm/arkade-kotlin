@@ -5,21 +5,23 @@ import com.arkade.core.contracts.ContractState
 
 interface ContractService {
     suspend fun derive(
+        walletId: String,
         purpose: ArkContract.Purpose,
-        state: ContractState,
+        state: ContractState = ContractState.ACTIVE,
         metadata: Map<String, String>? = null,
     ): ArkContract
 
     suspend fun derive(
+        walletId: String,
         purpose: ArkContract.Purpose,
-        state: ContractState,
         inputContracts: List<ArkContract>,
+        state: ContractState = ContractState.ACTIVE,
         metadata: Map<String, String>? = null,
     ): ArkContract
 
     suspend fun import(
         contract: ArkContract,
-        state: ContractState,
-        metadata: Map<String, String>,
+        state: ContractState = ContractState.ACTIVE,
+        metadata: Map<String, String>? = null,
     )
 }

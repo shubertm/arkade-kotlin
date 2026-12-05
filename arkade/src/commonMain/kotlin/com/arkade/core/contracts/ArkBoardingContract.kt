@@ -168,8 +168,8 @@ class ArkBoardingContract(
          * or if `exit_delay` is a negative number.
          */
         fun parse(
-            data: Map<String, String>,
             walletId: String,
+            data: Map<String, String>,
         ): ArkContract {
             val serverPubKeyDescriptor = data["server"]
             val userPubKeyDescriptor = data["user"]

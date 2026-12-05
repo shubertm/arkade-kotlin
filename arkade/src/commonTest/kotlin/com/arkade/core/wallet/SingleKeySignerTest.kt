@@ -168,6 +168,6 @@ class SingleKeySignerTest : SignerTest() {
                 dbBuilder = dbBuilder,
             )
         signer = wallet.signer
-        addressProvider = SingleKeyAddressProvider(serverInfo, signer.accountDescriptor())
+        addressProvider = SingleKeyAddressProvider(serverInfo, wallet, signer.accountDescriptor())
     }
 }

@@ -17,22 +17,24 @@ class ContractServiceImpl(
     private val eventHandlers: Iterable<EventHandler<NewContractActionEvent>>,
 ) : ContractService {
     override suspend fun derive(
+        walletId: String,
         purpose: ArkContract.Purpose,
         state: ContractState,
         metadata: Map<String, String>?,
     ): ArkContract = deriveContract(purpose, state, metadata = metadata)
 
     override suspend fun derive(
+        walletId: String,
         purpose: ArkContract.Purpose,
-        state: ContractState,
         inputContracts: List<ArkContract>,
+        state: ContractState,
         metadata: Map<String, String>?,
     ): ArkContract = deriveContract(purpose, state, inputContracts, metadata)
 
     override suspend fun import(
         contract: ArkContract,
         state: ContractState,
-        metadata: Map<String, String>,
+        metadata: Map<String, String>?,
     ) {
         Log.debug(LOG_TAG, "Importing contract for wallet ${wallet.id} with state $state")
 
