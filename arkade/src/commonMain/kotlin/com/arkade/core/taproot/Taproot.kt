@@ -56,7 +56,7 @@ fun parseTaprootDescriptor(string: String): String {
 fun pubKeyFromTaprootDescriptor(descriptor: String): String {
     val descriptorInput = descriptor.removeSurrounding("tr(", ")")
     if (descriptorInput.isHex()) {
-        return descriptorInput
+        return descriptorInput.toXOnlyPubKey().value.toHex()
     }
     return pubKeyFromSingleKeyTaprootDescriptor(descriptor)
 }
