@@ -34,5 +34,10 @@ data class WalletEntity(
     fun toWallet(
         serverInfo: ArkServerInfo,
         repo: WalletRepo,
-    ): Wallet = WalletImpl(repo, id, secret, destination, type, accountDescriptor, lastUsedIndex, serverInfo)
+    ): Wallet {
+        if (network != serverInfo.network) {
+            throw UnsupportedOperationException("Cannot load $network wallet on ${serverInfo.network}")
+        }
+        return WalletImpl(repo, id, secret, destination, type, accountDescriptor, lastUsedIndex, serverInfo)
+    }
 }
