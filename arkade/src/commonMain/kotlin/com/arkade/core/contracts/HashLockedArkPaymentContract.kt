@@ -19,7 +19,7 @@ import fr.acinq.bitcoin.ScriptWitness
 class HashLockedArkPaymentContract(
     walletId: String,
     serverDescriptor: String,
-    private val userDescriptor: String,
+    val userDescriptor: String,
     private val exitDelay: Long,
     private val preimage: ByteArray,
     private val hashLockType: HashLockTapScript.HashLockType,

@@ -10,7 +10,8 @@ import com.arkade.core.encodePubKeyByNetwork
 import com.arkade.core.intents.ArkIntent
 import com.arkade.core.intents.IntentState
 import com.arkade.core.vtxos.Vtxo
-import com.arkade.core.wallet.signer.WalletSignerManager
+import com.arkade.core.wallet.addresses.AddressManager
+import com.arkade.core.wallet.signer.SignerManager
 import com.arkade.di.ArkadeDI
 import com.arkade.repositories.wallet.WalletRepo
 import com.arkade.storage.db.Database
@@ -26,14 +27,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.parameter.parametersOf
 
-interface Wallet : WalletSignerManager {
+interface Wallet :
+    SignerManager,
+    AddressManager,
+    ContractManager {
     val id: String
     val secret: String
     val destination: String?
     val type: Type
     val accountDescriptor: String
     val lastUsedIndex: Int
-    val network: Network
+    val serverInfo: ArkServerInfo
     val repo: WalletRepo
 
     /**
@@ -81,7 +85,7 @@ interface Wallet : WalletSignerManager {
             fingerprint(),
             accountDescriptor,
             lastUsedIndex,
-            network,
+            serverInfo.network,
         )
 
     /**
@@ -117,12 +121,11 @@ interface Wallet : WalletSignerManager {
      *
      * @param contract the contract to persist.
      * @param state the [ContractState] to associate with this contract.
-     * @param network the Bitcoin network used to derive the contract's `scriptPubKey`.
      */
     suspend fun saveContract(
         contract: ArkContract,
         state: ContractState,
-        network: Network,
+        metadata: Map<String, String>? = null,
     )
 
     /**
@@ -218,7 +221,7 @@ interface Wallet : WalletSignerManager {
                 val repo: WalletRepo = ArkadeDI.arkadeKoin.get { parametersOf(dbBuilder) }
 
                 when (Type.fromSecret(secret)) {
-                    Type.SINGLE_KEY -> createNSecWallet(secret, destination, repo, serverInfo.network)
+                    Type.SINGLE_KEY -> createNSecWallet(secret, destination, repo, serverInfo)
                     Type.HD -> createHDWallet(secret, destination, serverInfo, repo)
                 }
             }
@@ -233,11 +236,12 @@ interface Wallet : WalletSignerManager {
          */
         suspend fun loadById(
             id: String,
+            serverInfo: ArkServerInfo,
             dbBuilder: RoomDatabase.Builder<Database>,
         ): Wallet? =
             withContext(Dispatchers.IO) {
                 val repo: WalletRepo = ArkadeDI.arkadeKoin.get { parametersOf(dbBuilder) }
-                repo.loadWalletById(id)
+                repo.loadWalletById(id, serverInfo)
             }
 
         /**
@@ -250,11 +254,12 @@ interface Wallet : WalletSignerManager {
          */
         suspend fun loadByFingerprint(
             fingerprint: String,
+            serverInfo: ArkServerInfo,
             dbBuilder: RoomDatabase.Builder<Database>,
         ): Wallet? =
             withContext(Dispatchers.IO) {
                 val repo: WalletRepo = ArkadeDI.arkadeKoin.get { parametersOf(dbBuilder) }
-                repo.loadWalletByFingerprint(fingerprint)
+                repo.loadWalletByFingerprint(fingerprint, serverInfo)
             }
 
         /**
@@ -307,7 +312,7 @@ interface Wallet : WalletSignerManager {
             nsec: String,
             destination: String?,
             repo: WalletRepo,
-            network: Network,
+            serverInfo: ArkServerInfo,
         ): Wallet {
             val outputDescriptor = getOutputDescriptorFromNSec(nsec)
             return WalletImpl(
@@ -318,7 +323,7 @@ interface Wallet : WalletSignerManager {
                 Type.SINGLE_KEY,
                 outputDescriptor,
                 0,
-                network,
+                serverInfo,
             )
         }
 
@@ -361,7 +366,7 @@ interface Wallet : WalletSignerManager {
                 Type.HD,
                 accountDescriptor,
                 0,
-                network,
+                serverInfo,
             )
         }
 

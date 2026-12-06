@@ -36,9 +36,9 @@ interface ContractStorage {
      * @return a list of persisted contract entities for [walletIds], or an empty list if none exist.
      */
     suspend fun getAll(
-        walletIds: Array<String>? = null,
-        scripts: Array<String>? = null,
-        contractTypes: Array<String>? = null,
+        walletIds: Array<String>,
+        scripts: Array<String>,
+        contractTypes: Array<String>,
         state: ContractState? = null,
     ): List<ContractEntity>
 

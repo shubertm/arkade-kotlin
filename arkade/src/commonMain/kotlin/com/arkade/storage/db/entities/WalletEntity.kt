@@ -3,6 +3,7 @@ package com.arkade.storage.db.entities
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.arkade.core.ArkServerInfo
 import com.arkade.core.bitcoin.Network
 import com.arkade.core.wallet.Wallet
 import com.arkade.core.wallet.WalletImpl
@@ -30,5 +31,8 @@ data class WalletEntity(
      * @return A [Wallet] initialized with this entity's `id`, `secret`, `destination`, `type`,
      * `accountDescriptor`, `lastUsedIndex`, and `network`.
      */
-    fun toWallet(repo: WalletRepo): Wallet = WalletImpl(repo, id, secret, destination, type, accountDescriptor, lastUsedIndex, network)
+    fun toWallet(
+        serverInfo: ArkServerInfo,
+        repo: WalletRepo,
+    ): Wallet = WalletImpl(repo, id, secret, destination, type, accountDescriptor, lastUsedIndex, serverInfo)
 }

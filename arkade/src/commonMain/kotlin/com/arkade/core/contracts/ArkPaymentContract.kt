@@ -11,7 +11,7 @@ import com.arkade.core.vtxos.Vtxo
 class ArkPaymentContract(
     walletId: String,
     serverDescriptor: String,
-    private val userDescriptor: String,
+    val userDescriptor: String,
     private val exitDelay: Long,
 ) : ArkContract(walletId, serverDescriptor) {
     override val type: String = TYPE

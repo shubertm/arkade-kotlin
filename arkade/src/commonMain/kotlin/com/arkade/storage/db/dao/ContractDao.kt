@@ -43,18 +43,18 @@ interface ContractDao {
     @Query(
         "SELECT * FROM contracts " +
             "WHERE " +
-            "(:walletIds IS NULL OR walletId IN (:walletIds)) " +
+            "(walletId IN (:walletIds)) " +
             "AND " +
-            "(:scripts IS NULL OR scriptPubKey IN (:scripts)) " +
+            "(scriptPubKey IN (:scripts)) " +
             "AND " +
-            "(:contractTypes IS NULL OR type IN (:contractTypes)) " +
+            "(type IN (:contractTypes)) " +
             "AND " +
             "(:state IS NULL OR state = :state)",
     )
     suspend fun getAll(
-        walletIds: Array<String>?,
-        scripts: Array<String>?,
-        contractTypes: Array<String>?,
+        walletIds: Array<String>,
+        scripts: Array<String>,
+        contractTypes: Array<String>,
         state: ContractState?,
     ): List<ContractEntity>
 
@@ -67,18 +67,23 @@ interface ContractDao {
     @Query(
         "SELECT * FROM contracts " +
             "WHERE " +
-            "(:walletId IS NULL OR walletId = :walletId) " +
+            "(walletId = :walletId) " +
             "AND " +
-            "(:scripts IS NULL OR scriptPubKey IN (:scripts)) " +
+            "(" +
+            "(:withScriptsOrTypes = false)" +
+            "OR" +
+            "(scriptPubKey IN (:scripts)) " +
+            "OR" +
+            "(type IN (:contractTypes))" +
+            ") " +
             "AND " +
-            "(:contractTypes IS NULL OR type IN (:contractTypes)) " +
-            "AND " +
-            "(:state IS NULL OR state = :state)",
+            "(:state is NULL OR state = :state)",
     )
     suspend fun getAll(
         walletId: String,
-        scripts: Array<String>?,
-        contractTypes: Array<String>?,
+        scripts: Array<String>,
+        contractTypes: Array<String>,
+        withScriptsOrTypes: Boolean,
         state: ContractState?,
     ): List<ContractEntity>
 

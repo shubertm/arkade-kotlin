@@ -3,6 +3,7 @@ package com.arkade.repositories.contracts
 import com.arkade.core.bitcoin.Network
 import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ContractState
+import com.arkade.storage.db.entities.ContractEntity
 
 /**
  * Repository interface for persisting and retrieving [ArkContract] instances.
@@ -28,8 +29,8 @@ interface ContractRepo {
     suspend fun save(
         contract: ArkContract,
         state: ContractState,
-        walletId: String,
         network: Network,
+        metadata: Map<String, String>?,
     )
 
     /**
@@ -68,6 +69,13 @@ interface ContractRepo {
         contractTypes: Array<String>? = null,
         state: ContractState? = null,
     ): List<ArkContract>
+
+    suspend fun getAllEntities(
+        walletId: String,
+        scripts: Array<String>? = null,
+        contractTypes: Array<String>? = null,
+        state: ContractState? = null,
+    ): List<ContractEntity>
 
     /**
      * Deletes all persisted [ArkContract] instances belonging to the specified wallet.

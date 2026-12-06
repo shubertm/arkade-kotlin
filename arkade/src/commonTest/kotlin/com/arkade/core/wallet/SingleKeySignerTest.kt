@@ -2,7 +2,7 @@ package com.arkade.core.wallet
 
 import com.arkade.core.secureRandom
 import com.arkade.core.wallet.addresses.SingleKeyAddressProvider
-import com.arkade.core.wallet.signer.SingleKeySigner
+import com.arkade.core.wallet.signer.Signer
 import fr.acinq.bitcoin.ByteVector32
 import fr.acinq.bitcoin.Crypto
 import fr.acinq.bitcoin.OutPoint
@@ -25,28 +25,31 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class SingleKeySignerTest : SignerTest() {
-    val signer = SingleKeySigner.fromNSec("nsec1wr49duqpjavggh78ewu9zlcuvw5huh6x5kqweqwnmjgw78kqqt6qsk0w9k")
-    val addressProvider = SingleKeyAddressProvider(signer.accountDescriptor())
+    lateinit var signer: Signer
+    lateinit var addressProvider: SingleKeyAddressProvider
 
     @Test
-    fun should_sign_transaction_successfully() {
+    override fun should_sign_transaction_successfully() {
         runTest {
+            setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
             testSigningTransaction(descriptor, signer)
         }
     }
 
     @Test
-    fun should_sign_message_using_schnorr_correctly() {
+    override fun should_sign_message_using_schnorr_correctly() {
         runTest {
+            setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
             testSigningMessageUsingSchnorr(descriptor, signer)
         }
     }
 
     @Test
-    fun should_generate_different_nonces_for_the_same_descriptor_and_signing_session() {
+    override fun should_generate_different_nonces_for_the_same_descriptor_and_signing_session() {
         runTest {
+            setup()
             var prevSecNonce: SecretNonce? = null
             var prevPubNonce: IndividualNonce? = null
             val cosigners =
@@ -74,8 +77,9 @@ class SingleKeySignerTest : SignerTest() {
     }
 
     @Test
-    fun should_create_partial_musig2_signature_successfully() {
+    override fun should_create_partial_musig2_signature_successfully() {
         runTest {
+            setup()
             val descriptor = addressProvider.getNextSigningDescriptor()
             val alicePubKey = signer.publicKey(descriptor)
 
@@ -153,5 +157,17 @@ class SingleKeySignerTest : SignerTest() {
             val signedTx = tx.updateWitness(0, Script.witnessKeyPathPay2tr(completeSig))
             signedTx.correctlySpends(mapOf(outpoint to prevTxOut), ScriptFlags.MANDATORY_SCRIPT_VERIFY_FLAGS)
         }
+    }
+
+    private suspend fun setup() {
+        val serverInfo = getArkServerInfo()
+        val wallet =
+            Wallet.create(
+                "nsec1wr49duqpjavggh78ewu9zlcuvw5huh6x5kqweqwnmjgw78kqqt6qsk0w9k",
+                serverInfo = serverInfo,
+                dbBuilder = dbBuilder,
+            )
+        signer = wallet.signer
+        addressProvider = SingleKeyAddressProvider(serverInfo, wallet, signer.accountDescriptor())
     }
 }

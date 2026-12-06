@@ -23,8 +23,8 @@ import fr.acinq.bitcoin.ScriptWitness
 class VHTLCContract(
     walletId: String,
     serverDescriptor: String,
-    private val senderDescriptor: String,
-    private val receiverDescriptor: String,
+    val senderDescriptor: String,
+    val receiverDescriptor: String,
     private val hash: ByteArray,
     private val refundLockTime: Long,
     private val unilateralClaimDelay: Long,

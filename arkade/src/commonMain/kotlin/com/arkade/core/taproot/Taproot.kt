@@ -1,9 +1,13 @@
 package com.arkade.core.taproot
 
+import com.arkade.core.isHex
 import com.arkade.core.toXOnlyPubKey
+import fr.acinq.bitcoin.DeterministicWallet
+import fr.acinq.bitcoin.KeyPath
 import fr.acinq.bitcoin.OP_1
 import fr.acinq.bitcoin.OP_PUSHDATA
 import fr.acinq.bitcoin.Script
+import fr.acinq.bitcoin.XonlyPublicKey
 
 /**
  * Constructs a P2TR (Pay-to-Taproot) `scriptPubKey` from a Taproot output key.
@@ -50,10 +54,23 @@ fun parseTaprootDescriptor(string: String): String {
  * @return the hex-encoded x-only public key contained in the descriptor.
  */
 fun pubKeyFromTaprootDescriptor(descriptor: String): String {
-    val pubKey =
-        descriptor
-            .substringAfter("(")
-            .substringBefore(")")
-            .toXOnlyPubKey()
-    return pubKey.value.toHex()
+    val descriptorInput = descriptor.removeSurrounding("tr(", ")")
+    if (descriptorInput.isHex()) {
+        return descriptorInput.toXOnlyPubKey().value.toHex()
+    }
+    return pubKeyFromSingleKeyTaprootDescriptor(descriptor)
+}
+
+fun XonlyPublicKey.taprootDescriptor(): String = "tr(${this.value.toHex()})"
+
+fun pubKeyFromSingleKeyTaprootDescriptor(descriptor: String): String {
+    val accountPubKeyStr = descriptor.substringAfter("]").substringBefore("/")
+    val (_, accountPubKey) = DeterministicWallet.ExtendedPublicKey.decode(accountPubKeyStr)
+    val keyPath = descriptor.substringAfter("]").substringAfter("/").substringBefore(")")
+    val receiveKeyPath = KeyPath.fromPath(keyPath)
+    val receivePubKey = accountPubKey.derivePublicKey(receiveKeyPath)
+    return receivePubKey.publicKey
+        .xOnly()
+        .value
+        .toHex()
 }

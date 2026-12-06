@@ -1,5 +1,6 @@
 package com.arkade.repositories.wallet
 
+import com.arkade.core.ArkServerInfo
 import com.arkade.core.bitcoin.Network
 import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ContractState
@@ -8,6 +9,7 @@ import com.arkade.core.wallet.Wallet
 import com.arkade.core.wallet.WalletIntentManager
 import com.arkade.repositories.contracts.ContractRepo
 import com.arkade.repositories.vtxos.VtxoRepo
+import com.arkade.storage.db.entities.ContractEntity
 import fr.acinq.bitcoin.OutPoint
 
 interface WalletRepo : WalletIntentManager {
@@ -30,7 +32,10 @@ interface WalletRepo : WalletIntentManager {
      * @param id The wallet's unique identifier.
      * @return The [Wallet] with the given identifier if it exists, `null` otherwise.
      */
-    suspend fun loadWalletById(id: String): Wallet?
+    suspend fun loadWalletById(
+        id: String,
+        serverInfo: ArkServerInfo,
+    ): Wallet?
 
     /**
      * Retrieve a wallet by its `fingerprint`.
@@ -38,14 +43,17 @@ interface WalletRepo : WalletIntentManager {
      * @param fingerprint The wallet's fingerprint.
      * @return The [Wallet] with the given `fingerprint` if it exists, `null` otherwise.
      */
-    suspend fun loadWalletByFingerprint(fingerprint: String): Wallet?
+    suspend fun loadWalletByFingerprint(
+        fingerprint: String,
+        serverInfo: ArkServerInfo,
+    ): Wallet?
 
     /**
      * Loads all wallets available in the repository.
      *
      * @return A list of [Wallet] objects; empty if no wallets are found.
      */
-    suspend fun loadWallets(): List<Wallet>
+    suspend fun loadWallets(serverInfo: ArkServerInfo): List<Wallet>
 
     /**
      * Deletes the wallet identified by the given `id`.
@@ -87,8 +95,8 @@ interface WalletRepo : WalletIntentManager {
     suspend fun saveContract(
         contract: ArkContract,
         state: ContractState,
-        walletId: String,
         network: Network,
+        metadata: Map<String, String>? = null,
     )
 
     /**
@@ -125,6 +133,13 @@ interface WalletRepo : WalletIntentManager {
         contractTypes: Array<String>? = null,
         state: ContractState? = null,
     ): List<ArkContract>
+
+    suspend fun getContractEntities(
+        walletId: String,
+        scripts: Array<String>? = null,
+        contractTypes: Array<String>? = null,
+        state: ContractState? = null,
+    ): List<ContractEntity>
 
     /**
      * Deletes all [ArkContract] instances belonging to the specified wallet.
