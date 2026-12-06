@@ -79,11 +79,13 @@ class ContractServiceImpl(
         val (contract, state, meta) = wallet.getNextContract(purpose, state, inputContracts)
 
         val metadata =
-            meta?.let {
-                metadata?.toMutableMap()?.also {
-                    it.putAll(it)
-                }
-            } ?: metadata
+            metadata?.let { metadata ->
+                meta?.let { meta ->
+                    meta.toMutableMap().also {
+                        it.putAll(metadata)
+                    }
+                } ?: metadata
+            } ?: meta
 
         wallet.saveContract(contract, state, metadata)
 
