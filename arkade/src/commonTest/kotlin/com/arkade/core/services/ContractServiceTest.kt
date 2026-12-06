@@ -35,7 +35,7 @@ class ContractServiceTest : com.arkade.Test() {
             val purpose = ArkContract.Purpose.RECEIVE
             val state = ContractState.ACTIVE
 
-            val contractFromSingleKeyWallet = service.derive(singleKeyWallet.id, purpose, state)
+            val contractFromSingleKeyWallet = service.derive(purpose, state)
 
             val storedContractFromSingleKeyWallet = singleKeyWallet.getContracts()[0]
 
@@ -43,7 +43,7 @@ class ContractServiceTest : com.arkade.Test() {
 
             service = setup(hdWallet)
 
-            val contractFromHDWallet = service.derive(hdWallet.id, purpose, state)
+            val contractFromHDWallet = service.derive(purpose, state)
 
             val storedContractFromHDWallet = hdWallet.getContracts()[0]
 
@@ -102,7 +102,7 @@ class ContractServiceTest : com.arkade.Test() {
                     "tag" to "unit-test",
                 )
 
-            service.derive(wallet.id, ArkContract.Purpose.RECEIVE, metadata = metadata)
+            service.derive(ArkContract.Purpose.RECEIVE, metadata = metadata)
 
             val storedContract = wallet.getContractEntities()[0]
 
@@ -144,7 +144,7 @@ class ContractServiceTest : com.arkade.Test() {
             }
 
             // Assert that the receiver can derive a contract from another wallet they own
-            val senderContract = service.derive(senderWallet.id, ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
+            val senderContract = service.derive(ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
 
             val storedSenderContract = senderWallet.getContracts()[2]
 
@@ -160,7 +160,7 @@ class ContractServiceTest : com.arkade.Test() {
                 receiverWallet.saveContract(contract, state)
             }
 
-            val receiverContract = service.derive(receiverWallet.id, ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
+            val receiverContract = service.derive(ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
 
             val storedReceiverContract = receiverWallet.getContracts()[2]
 
@@ -177,7 +177,7 @@ class ContractServiceTest : com.arkade.Test() {
             val (wallet, _) = setupWallets()
             val service = setup(wallet)
 
-            service.derive(wallet.id, ArkContract.Purpose.RECEIVE)
+            service.derive(ArkContract.Purpose.RECEIVE)
 
             val storedContract = wallet.getContractEntities()[0]
 
