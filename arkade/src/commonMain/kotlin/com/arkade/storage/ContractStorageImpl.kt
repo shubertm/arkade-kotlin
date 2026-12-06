@@ -5,6 +5,8 @@ import com.arkade.core.contracts.ContractState
 import com.arkade.di.ArkadeDI
 import com.arkade.storage.db.Database
 import com.arkade.storage.db.entities.ContractEntity
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.koin.core.parameter.parametersOf
 
 /**
@@ -20,8 +22,9 @@ class ContractStorageImpl(
 ) : ContractStorage {
     private val db = ArkadeDI.arkadeKoin.get<Database> { parametersOf(databaseBuilder) }
     private val contractDao = db.contractDao()
+    private val mutex = Mutex()
 
-    override suspend fun save(contract: ContractEntity) = contractDao.save(contract)
+    override suspend fun save(contract: ContractEntity) = mutex.withLock { contractDao.save(contract) }
 
     override suspend fun get(scriptPubKey: String): ContractEntity? = contractDao.get(scriptPubKey)
 

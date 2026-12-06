@@ -12,11 +12,15 @@ import com.arkade.utils.Log
 import com.arkade.utils.debug
 import com.arkade.utils.info
 import com.arkade.utils.warning
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class ContractServiceImpl(
     private val wallet: Wallet,
     private val eventHandlers: Iterable<EventHandler<NewContractActionEvent>>,
 ) : ContractService {
+    private val mutex = Mutex()
+
     override suspend fun derive(
         purpose: ArkContract.Purpose,
         state: ContractState,
@@ -34,7 +38,7 @@ class ContractServiceImpl(
         contract: ArkContract,
         state: ContractState,
         metadata: Map<String, String>?,
-    ) {
+    ) = mutex.withLock {
         Log.debug(LOG_TAG, "Importing contract for wallet ${wallet.id} with state $state")
 
         val contractServerKey =
@@ -73,30 +77,37 @@ class ContractServiceImpl(
         state: ContractState,
         inputContracts: List<ArkContract>? = null,
         metadata: Map<String, String>? = null,
-    ): ArkContract {
-        Log.debug(LOG_TAG, "Deriving $purpose contract for wallet ${wallet.id} with state $state, inputContracts: ${inputContracts?.size}")
+    ): ArkContract =
+        mutex.withLock {
+            Log.debug(
+                LOG_TAG,
+                "Deriving $purpose contract for wallet ${wallet.id} with state $state, inputContracts: ${inputContracts?.size}",
+            )
 
-        val (contract, state, meta) = wallet.getNextContract(purpose, state, inputContracts)
+            val (contract, state, meta) = wallet.getNextContract(purpose, state, inputContracts)
 
-        val metadata =
-            metadata?.let { metadata ->
-                meta?.let { meta ->
-                    meta.toMutableMap().also {
-                        it.putAll(metadata)
-                    }
-                } ?: metadata
-            } ?: meta
+            val metadata =
+                metadata?.let { metadata ->
+                    meta?.let { meta ->
+                        meta.toMutableMap().also {
+                            it.putAll(metadata)
+                        }
+                    } ?: metadata
+                } ?: meta
 
-        wallet.saveContract(contract, state, metadata)
+            wallet.saveContract(contract, state, metadata)
 
-        val newContractActionEvent = NewContractActionEvent(contract)
-        eventHandlers.safelyHandleEvent(newContractActionEvent)
+            val newContractActionEvent = NewContractActionEvent(contract)
+            eventHandlers.safelyHandleEvent(newContractActionEvent)
 
-        val scriptPubKey = contract.getScriptPubKey(wallet.serverInfo.network)
-        Log.info(LOG_TAG, "Derived $purpose contract for wallet ${wallet.id} (type=${contract.type}, script=$scriptPubKey)")
+            val scriptPubKey = contract.getScriptPubKey(wallet.serverInfo.network)
+            Log.info(
+                LOG_TAG,
+                "Derived $purpose contract for wallet ${wallet.id} (type=${contract.type}, script=$scriptPubKey)",
+            )
 
-        return contract
-    }
+            contract
+        }
 
     companion object {
         const val LOG_TAG = "ContractServiceImpl"
