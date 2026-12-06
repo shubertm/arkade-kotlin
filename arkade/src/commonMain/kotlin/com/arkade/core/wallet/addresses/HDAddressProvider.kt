@@ -159,7 +159,9 @@ class HDAddressProvider(
         val nonRecyclableScripts =
             storedContracts
                 .filter { contract ->
-                    contract.state == ContractState.ACTIVE || contract.metadata["Source"]?.startsWith("invoice:") == true
+                    contract.state == ContractState.ACTIVE ||
+                        contract.state == ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE ||
+                        contract.metadata["Source"]?.startsWith("invoice:") == true
                 }.map { contract -> contract.scriptPubKey }
                 .toHashSet()
 
