@@ -44,11 +44,11 @@ interface ContractDao {
         "SELECT * FROM contracts " +
             "WHERE " +
             "(walletId IN (:walletIds)) " +
-            "OR " +
+            "AND " +
             "(scriptPubKey IN (:scripts)) " +
-            "OR " +
+            "AND " +
             "(type IN (:contractTypes)) " +
-            "OR " +
+            "AND " +
             "(:state IS NULL OR state = :state)",
     )
     suspend fun getAll(
@@ -68,17 +68,22 @@ interface ContractDao {
         "SELECT * FROM contracts " +
             "WHERE " +
             "(walletId = :walletId) " +
-            "OR " +
+            "AND " +
+            "(" +
+            "(:withScriptsOrTypes = false)" +
+            "OR" +
             "(scriptPubKey IN (:scripts)) " +
-            "OR " +
-            "(type IN (:contractTypes)) " +
-            "OR " +
-            "(:state IS NULL OR state = :state)",
+            "OR" +
+            "(type IN (:contractTypes))" +
+            ") " +
+            "AND " +
+            "(:state is NULL OR state = :state)",
     )
     suspend fun getAll(
         walletId: String,
         scripts: Array<String>,
         contractTypes: Array<String>,
+        withScriptsOrTypes: Boolean,
         state: ContractState?,
     ): List<ContractEntity>
 

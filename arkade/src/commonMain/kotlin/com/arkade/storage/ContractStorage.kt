@@ -50,8 +50,8 @@ interface ContractStorage {
      */
     suspend fun getAll(
         walletId: String,
-        scripts: Array<String>,
-        contractTypes: Array<String>,
+        scripts: Array<String>? = null,
+        contractTypes: Array<String>? = null,
         state: ContractState? = null,
     ): List<ContractEntity>
 

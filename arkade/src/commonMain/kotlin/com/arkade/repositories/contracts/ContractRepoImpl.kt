@@ -100,8 +100,6 @@ class ContractRepoImpl(
         contractTypes: Array<String>?,
         state: ContractState?,
     ): List<ArkContract> {
-        val scripts = scripts ?: emptyArray()
-        val contractTypes = contractTypes ?: emptyArray()
         val contractEntities =
             storage.getAll(
                 walletId,
@@ -119,11 +117,7 @@ class ContractRepoImpl(
         scripts: Array<String>?,
         contractTypes: Array<String>?,
         state: ContractState?,
-    ): List<ContractEntity> {
-        val scripts = scripts ?: emptyArray()
-        val contractTypes = contractTypes ?: emptyArray()
-        return storage.getAll(walletId, scripts, contractTypes, state)
-    }
+    ): List<ContractEntity> = storage.getAll(walletId, scripts, contractTypes, state)
 
     /**
      * Deletes all [ContractEntity] rows for the given wallet from storage.

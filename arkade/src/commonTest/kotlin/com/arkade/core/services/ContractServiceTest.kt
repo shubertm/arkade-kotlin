@@ -13,6 +13,8 @@ import com.arkade.core.wallet.Wallet
 import com.arkade.core.wallet.getArkServerInfo
 import com.arkade.di.ArkadeDI
 import com.arkade.storage.db.Database
+import com.arkade.utils.Log
+import com.arkade.utils.debug
 import fr.acinq.bitcoin.ByteVector32
 import fr.acinq.bitcoin.XonlyPublicKey
 import io.ktor.util.sha256
@@ -146,7 +148,16 @@ class ContractServiceTest : com.arkade.Test() {
             // Assert that the receiver can derive a contract from another wallet they own
             val senderContract = service.derive(ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
 
-            val storedSenderContract = senderWallet.getContracts()[2]
+            val filterScripts = arrayOf(senderContract.getScriptPubKey(serverInfo.network))
+
+            Log.debug(
+                "Test: ${filterScripts[0]}",
+                "${senderWallet.getContracts(filterScripts).map {
+                    it.getScriptPubKey(serverInfo.network)
+                }}",
+            )
+
+            val storedSenderContract = senderWallet.getContracts(filterScripts)[0]
 
             val actualSenderDescriptor = (storedSenderContract as ArkPaymentContract).userDescriptor
 
