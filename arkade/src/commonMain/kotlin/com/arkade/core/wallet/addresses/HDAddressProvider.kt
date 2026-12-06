@@ -75,12 +75,12 @@ class HDAddressProvider(
         state: ContractState,
         inputContracts: List<ArkContract>?,
     ): Triple<ArkContract, ContractState, Map<String, String>?> {
-        val signingDescriptor = getNextSigningDescriptor()
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
 
         val (contract, state) =
             when (purpose) {
                 ArkContract.Purpose.BOARDING -> {
+                    val signingDescriptor = getNextSigningDescriptor()
                     ArkBoardingContract(
                         wallet.id,
                         serverDescriptor,
@@ -89,13 +89,15 @@ class HDAddressProvider(
                     ) to state
                 }
                 ArkContract.Purpose.SEND_TO_SELF -> sendToSelfContract(inputContracts)
-                else ->
+                else -> {
+                    val signingDescriptor = getNextSigningDescriptor()
                     ArkPaymentContract(
                         wallet.id,
                         serverDescriptor,
                         signingDescriptor,
                         serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight(),
                     ) to state
+                }
             }
         var metadata: Map<String, String>? = null
         if (contract is UnknownArkContract) {
