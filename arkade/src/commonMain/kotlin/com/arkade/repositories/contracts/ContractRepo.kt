@@ -29,9 +29,8 @@ interface ContractRepo {
     suspend fun save(
         contract: ArkContract,
         state: ContractState,
-        metadata: Map<String, String>?,
-        walletId: String,
         network: Network,
+        metadata: Map<String, String>?,
     )
 
     /**

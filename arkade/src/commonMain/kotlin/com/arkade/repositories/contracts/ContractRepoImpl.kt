@@ -38,9 +38,8 @@ class ContractRepoImpl(
     override suspend fun save(
         contract: ArkContract,
         state: ContractState,
-        metadata: Map<String, String>?,
-        walletId: String,
         network: Network,
+        metadata: Map<String, String>?,
     ) {
         val contractEntity = ContractEntity.fromContract(contract, state, network)
         if (!metadata.isNullOrEmpty()) contractEntity.metadata = metadata

@@ -29,9 +29,12 @@ import fr.acinq.bitcoin.Script
  * @param serverDescriptor a Taproot descriptor (e.g. `tr(<xOnlyPubKeyHex>)`) for the Arkade server's public key.
  */
 abstract class ArkContract(
-    val walletId: String,
+    walletId: String,
     val serverDescriptor: String?,
 ) {
+    var walletId = walletId
+        private set
+
     /**
      * The contract type identifier used for serialization and parser dispatch.
      * Must be unique across all registered contract types.
@@ -136,6 +139,10 @@ abstract class ArkContract(
                 spendingInfo.merkleScriptTree,
                 spendingLeaf,
             ).toByteArray()
+    }
+
+    internal fun updateWalletId(id: String) {
+        walletId = id
     }
 
     /**

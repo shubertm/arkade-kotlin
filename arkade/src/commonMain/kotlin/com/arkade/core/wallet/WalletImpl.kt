@@ -124,7 +124,8 @@ class WalletImpl(
         state: ContractState,
         metadata: Map<String, String>?,
     ) {
-        repo.saveContract(contract, state, metadata, id, serverInfo.network)
+        if (contract.walletId != id) contract.updateWalletId(id)
+        repo.saveContract(contract, state, serverInfo.network, metadata)
     }
 
     /**

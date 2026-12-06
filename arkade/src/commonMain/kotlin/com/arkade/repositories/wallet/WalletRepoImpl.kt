@@ -122,10 +122,9 @@ internal class WalletRepoImpl(
     override suspend fun saveContract(
         contract: ArkContract,
         state: ContractState,
-        metadata: Map<String, String>?,
-        walletId: String,
         network: Network,
-    ) = contractRepo.save(contract, state, metadata, walletId, network)
+        metadata: Map<String, String>?,
+    ) = contractRepo.save(contract, state, network, metadata)
 
     /**
      * Retrieves a single [ArkContract] by its P2TR `scriptPubKey`.

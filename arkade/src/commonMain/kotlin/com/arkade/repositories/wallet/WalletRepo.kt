@@ -95,9 +95,8 @@ interface WalletRepo : WalletIntentManager {
     suspend fun saveContract(
         contract: ArkContract,
         state: ContractState,
-        metadata: Map<String, String>?,
-        walletId: String,
         network: Network,
+        metadata: Map<String, String>? = null,
     )
 
     /**
