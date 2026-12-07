@@ -1,6 +1,6 @@
 package com.arkade.core.services
 
-import com.arkade.core.contracts.ArkContract
+import com.arkade.core.contracts.ArkContract.Purpose
 import com.arkade.core.contracts.ArkPaymentContract
 import com.arkade.core.contracts.ContractState
 import com.arkade.core.contracts.VHTLCContract
@@ -17,11 +17,14 @@ import com.arkade.storage.db.Database
 import fr.acinq.bitcoin.ByteVector32
 import fr.acinq.bitcoin.XonlyPublicKey
 import io.ktor.util.sha256
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.koin.core.parameter.parametersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ContractServiceTest : com.arkade.Test() {
@@ -33,7 +36,7 @@ class ContractServiceTest : com.arkade.Test() {
             val (singleKeyWallet, hdWallet) = setupWallets()
 
             var service = setup(singleKeyWallet)
-            val purpose = ArkContract.Purpose.RECEIVE
+            val purpose = Purpose.RECEIVE
             val state = ContractState.ACTIVE
 
             val contractFromSingleKeyWallet = service.derive(purpose, state)
@@ -103,7 +106,7 @@ class ContractServiceTest : com.arkade.Test() {
                     "tag" to "unit-test",
                 )
 
-            service.derive(ArkContract.Purpose.RECEIVE, metadata = metadata)
+            service.derive(Purpose.RECEIVE, metadata = metadata)
 
             val storedContract = wallet.getContractEntities()[0]
 
@@ -150,7 +153,7 @@ class ContractServiceTest : com.arkade.Test() {
             }
 
             // Assert that the receiver can derive a contract from another wallet they own
-            val senderContract = service.derive(ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
+            val senderContract = service.derive(Purpose.SEND_TO_SELF, contracts.map { it.first })
 
             val senderFilterScripts = arrayOf(senderContract.getScriptPubKey(serverInfo.network))
 
@@ -168,7 +171,7 @@ class ContractServiceTest : com.arkade.Test() {
                 receiverWallet.saveContract(contract, state)
             }
 
-            val receiverContract = service.derive(ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
+            val receiverContract = service.derive(Purpose.SEND_TO_SELF, contracts.map { it.first })
 
             val receiverFilterScripts = arrayOf(receiverContract.getScriptPubKey(serverInfo.network))
 
@@ -187,7 +190,7 @@ class ContractServiceTest : com.arkade.Test() {
             val (wallet, _) = setupWallets()
             val service = setup(wallet)
 
-            service.derive(ArkContract.Purpose.RECEIVE)
+            service.derive(Purpose.RECEIVE)
 
             val storedContract = wallet.getContractEntities()[0]
 
@@ -258,12 +261,50 @@ class ContractServiceTest : com.arkade.Test() {
                 wallet.saveContract(contract, state)
             }
 
-            val contract = service.derive(ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
+            val contract = service.derive(Purpose.SEND_TO_SELF, contracts.map { it.first })
 
             assertEquals(
                 pubKeyFromTaprootDescriptor(receiverDescriptor.replaceAfterLast("/", "3)")),
                 pubKeyFromTaprootDescriptor((contract as ArkPaymentContract).userDescriptor),
             )
+        }
+    }
+
+    @Test
+    fun should_not_overwrite_concurrently_imported_contract_with_derive() {
+        runTest {
+            val (singleKeyWallet, hdWallet) = setupWallets()
+            val singleKeyService = setup(singleKeyWallet)
+            val hdService = setup(hdWallet)
+
+            val contract =
+                ArkPaymentContract(
+                    hdWallet.id,
+                    serverInfo.signerPubKey.taprootDescriptor(),
+                    hdWallet.addressProvider.getNextSigningDescriptor(),
+                    serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight(),
+                )
+
+            val jobs =
+                listOf(
+                    async {
+                        singleKeyService.import(contract, ContractState.ACTIVE)
+                    },
+                    async {
+                        hdService.derive(Purpose.SEND_TO_SELF, listOf(contract), ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE)
+                    },
+                )
+            jobs.awaitAll()
+
+            val singleKeyWalletContract = singleKeyWallet.getContractEntities()[0]
+            val hdWalletContract = hdWallet.getContractEntities()[0]
+
+            val inputContractScript = contract.getScriptPubKey(serverInfo.network)
+
+            assertEquals(ContractState.ACTIVE, singleKeyWalletContract.state)
+            assertEquals(inputContractScript, singleKeyWalletContract.scriptPubKey)
+            assertEquals(ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE, hdWalletContract.state)
+            assertNotEquals(inputContractScript, hdWalletContract.scriptPubKey)
         }
     }
 
