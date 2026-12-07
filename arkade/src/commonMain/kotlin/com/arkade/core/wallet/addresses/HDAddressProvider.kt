@@ -186,17 +186,11 @@ class HDAddressProvider(
         return null
     }
 
-    private suspend fun isNotRecyclable(
+    private fun isNotRecyclable(
         script: String,
         storedContracts: List<ContractEntity>,
     ): Boolean {
-        val nonRecyclableContracts =
-            storedContracts
-                .filter { contract ->
-                    contract.state == ContractState.ACTIVE ||
-                        contract.state == ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE ||
-                        contract.metadata["Source"]?.startsWith("invoice:") == true
-                }
+        val nonRecyclableContracts = storedContracts.filter { contract -> contract.isNotRecyclable() }
 
         val nonRecyclableScripts =
             nonRecyclableContracts

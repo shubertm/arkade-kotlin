@@ -41,6 +41,13 @@ data class ContractEntity(
     @TypeConverters(StringMapTypeConverter::class)
     var metadata: Map<String, String> = mapOf()
 
+    fun isNotRecyclable(): Boolean =
+        this.state == ContractState.ACTIVE ||
+            this.state == ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE ||
+            this.metadata["Source"]?.startsWith("invoice:") == true
+
+    fun isRecyclable(): Boolean = !isRecyclable()
+
     companion object {
         /**
          * Creates a [ContractEntity] from an [ArkContract].
