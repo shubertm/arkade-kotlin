@@ -125,12 +125,30 @@ class HDAddressProvider(
         val recycledDescriptor = tryGetRecyclableDescriptor(inputContracts, serverInfo.network)
 
         return if (recycledDescriptor != null) {
-            ArkPaymentContract(
-                wallet.id,
-                serverDescriptor,
-                recycledDescriptor,
-                unilateralExitDelay,
-            ) to ContractState.INACTIVE
+            val contract =
+                ArkPaymentContract(
+                    wallet.id,
+                    serverDescriptor,
+                    recycledDescriptor,
+                    unilateralExitDelay,
+                )
+
+            val script = contract.getScriptPubKey(serverInfo.network)
+            if (
+                isNotRecyclable(
+                    script,
+                    inputContracts?.map { it.getScriptPubKey(serverInfo.network) }?.toTypedArray() ?: emptyArray(),
+                )
+            ) {
+                return ArkPaymentContract(
+                    wallet.id,
+                    serverDescriptor,
+                    getNextSigningDescriptor(),
+                    unilateralExitDelay,
+                ) to ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE
+            }
+
+            contract to ContractState.INACTIVE
         } else {
             ArkPaymentContract(
                 wallet.id,
@@ -154,35 +172,46 @@ class HDAddressProvider(
                 }.distinct()
                 .toTypedArray()
 
-        val storedContracts = wallet.getContractEntities(inputScripts)
-
-        val nonRecyclableScripts =
-            storedContracts
-                .filter { contract ->
-                    contract.state == ContractState.ACTIVE ||
-                        contract.state == ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE ||
-                        contract.metadata["Source"]?.startsWith("invoice:") == true
-                }.map { contract -> contract.scriptPubKey }
-                .toHashSet()
-
         inputContracts.filterIsInstance<ArkPaymentContract>().forEach { contract ->
-            if (nonRecyclableScripts.contains(contract.getScriptPubKey(network))) return@forEach
-
+            if (isNotRecyclable(contract.getScriptPubKey(network), inputScripts)) return@forEach
             if (isOurDescriptor(contract.userDescriptor)) {
                 return contract.userDescriptor
             }
         }
 
         inputContracts.filterIsInstance<VHTLCContract>().forEach { contract ->
-            if (nonRecyclableScripts.contains(contract.getScriptPubKey(network))) return@forEach
+            if (isNotRecyclable(contract.getScriptPubKey(network), inputScripts)) return@forEach
 
             if (isOurDescriptor(contract.receiverDescriptor)) {
                 return contract.receiverDescriptor
             }
+
             if (isOurDescriptor(contract.senderDescriptor)) {
                 return contract.senderDescriptor
             }
         }
         return null
+    }
+
+    private suspend fun isNotRecyclable(
+        script: String,
+        inputScripts: Array<String>,
+    ): Boolean {
+        val storedContracts = wallet.getContractEntities(inputScripts)
+
+        val nonRecyclableContracts =
+            storedContracts
+                .filter { contract ->
+                    contract.state == ContractState.ACTIVE ||
+                        contract.state == ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE ||
+                        contract.metadata["Source"]?.startsWith("invoice:") == true
+                }
+
+        val nonRecyclableScripts =
+            nonRecyclableContracts
+                .map { contract -> contract.scriptPubKey }
+                .toHashSet()
+
+        return nonRecyclableScripts.contains(script)
     }
 }

@@ -7,14 +7,13 @@ import com.arkade.core.contracts.VHTLCContract
 import com.arkade.core.events.EventHandler
 import com.arkade.core.events.NewContractActionEvent
 import com.arkade.core.secureRandom
+import com.arkade.core.taproot.pubKeyFromTaprootDescriptor
 import com.arkade.core.taproot.taprootDescriptor
 import com.arkade.core.toBlockHeight
 import com.arkade.core.wallet.Wallet
 import com.arkade.core.wallet.getArkServerInfo
 import com.arkade.di.ArkadeDI
 import com.arkade.storage.db.Database
-import com.arkade.utils.Log
-import com.arkade.utils.debug
 import fr.acinq.bitcoin.ByteVector32
 import fr.acinq.bitcoin.XonlyPublicKey
 import io.ktor.util.sha256
@@ -125,7 +124,12 @@ class ContractServiceTest : com.arkade.Test() {
             val contracts =
                 listOf(
                     ArkPaymentContract(senderWallet.id, serverDescriptor, senderDescriptor, unilateralExitDelay) to ContractState.INACTIVE,
-                    ArkPaymentContract(senderWallet.id, serverDescriptor, receiverDescriptor, unilateralExitDelay) to ContractState.ACTIVE,
+                    ArkPaymentContract(
+                        senderWallet.id,
+                        serverDescriptor,
+                        receiverDescriptor,
+                        unilateralExitDelay,
+                    ) to ContractState.INACTIVE,
                     VHTLCContract(
                         senderWallet.id,
                         serverDescriptor,
@@ -148,16 +152,9 @@ class ContractServiceTest : com.arkade.Test() {
             // Assert that the receiver can derive a contract from another wallet they own
             val senderContract = service.derive(ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
 
-            val filterScripts = arrayOf(senderContract.getScriptPubKey(serverInfo.network))
+            val senderFilterScripts = arrayOf(senderContract.getScriptPubKey(serverInfo.network))
 
-            Log.debug(
-                "Test: ${filterScripts[0]}",
-                "${senderWallet.getContracts(filterScripts).map {
-                    it.getScriptPubKey(serverInfo.network)
-                }}",
-            )
-
-            val storedSenderContract = senderWallet.getContracts(filterScripts)[0]
+            val storedSenderContract = senderWallet.getContracts(senderFilterScripts)[0]
 
             val actualSenderDescriptor = (storedSenderContract as ArkPaymentContract).userDescriptor
 
@@ -173,7 +170,9 @@ class ContractServiceTest : com.arkade.Test() {
 
             val receiverContract = service.derive(ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
 
-            val storedReceiverContract = receiverWallet.getContracts()[2]
+            val receiverFilterScripts = arrayOf(receiverContract.getScriptPubKey(serverInfo.network))
+
+            val storedReceiverContract = receiverWallet.getContracts(receiverFilterScripts)[0]
 
             val actualReceiverDescriptor = (storedReceiverContract as ArkPaymentContract).userDescriptor
 
@@ -217,6 +216,54 @@ class ContractServiceTest : com.arkade.Test() {
             assertFailsWith<UnsupportedOperationException> {
                 service.import(contract)
             }
+        }
+    }
+
+    // VHTLC can share its sender/receiver descriptors with an active payment contract,
+    // the derived script can mark an active payment contract inactive without any knowledge.
+    @Test
+    fun should_get_next_descriptor_after_derived_script_is_non_recyclable() {
+        runTest {
+            val (_, wallet) = setupWallets()
+
+            val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
+            val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight()
+            val senderDescriptor = wallet.addressProvider.getNextSigningDescriptor()
+            val receiverDescriptor = wallet.addressProvider.getNextSigningDescriptor()
+
+            val contracts =
+                listOf(
+                    ArkPaymentContract(
+                        wallet.id,
+                        serverDescriptor,
+                        receiverDescriptor,
+                        unilateralExitDelay,
+                    ) to ContractState.ACTIVE,
+                    VHTLCContract(
+                        wallet.id,
+                        serverDescriptor,
+                        senderDescriptor,
+                        receiverDescriptor,
+                        sha256(secureRandom()),
+                        unilateralExitDelay,
+                        unilateralExitDelay,
+                        unilateralExitDelay,
+                        unilateralExitDelay,
+                    ) to ContractState.INACTIVE,
+                )
+
+            val service = setup(wallet)
+
+            contracts.forEach { (contract, state) ->
+                wallet.saveContract(contract, state)
+            }
+
+            val contract = service.derive(ArkContract.Purpose.SEND_TO_SELF, contracts.map { it.first })
+
+            assertEquals(
+                pubKeyFromTaprootDescriptor(receiverDescriptor.replaceAfterLast("/", "3)")),
+                pubKeyFromTaprootDescriptor((contract as ArkPaymentContract).userDescriptor),
+            )
         }
     }
 
