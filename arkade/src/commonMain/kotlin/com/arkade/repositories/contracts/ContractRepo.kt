@@ -40,7 +40,7 @@ interface ContractRepo {
      * @return the [ArkContract] matching the given [scriptPubKey].
      * @throws IllegalArgumentException if no contract with the given [scriptPubKey] exists.
      */
-    suspend fun get(scriptPubKey: String): ArkContract?
+    suspend fun get(scriptPubKey: String): Triple<ArkContract?, ContractState?, Map<String, String>?>
 
     /**
      * Retrieves all persisted [ArkContract] instances belonging to the specified wallets.

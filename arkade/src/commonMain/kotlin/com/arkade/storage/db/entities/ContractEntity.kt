@@ -63,6 +63,7 @@ data class ContractEntity(
             contract: ArkContract,
             state: ContractState = ContractState.ACTIVE,
             network: Network,
+            metadata: Map<String, String>? = null,
         ): ContractEntity =
             ContractEntity(
                 contract.getScriptPubKey(network),
@@ -71,6 +72,10 @@ data class ContractEntity(
                 contract.getAdditionalData(),
                 contract.walletId,
                 Clock.System.now().epochSeconds,
-            )
+            ).also {
+                if (metadata != null) {
+                    it.metadata = metadata
+                }
+            }
     }
 }

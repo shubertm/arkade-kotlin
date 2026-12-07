@@ -53,12 +53,20 @@ class ContractRepoImpl(
      * @return the reconstructed [ArkContract].
      * @throws IllegalArgumentException if no contract with the given [scriptPubKey] is found.
      */
-    override suspend fun get(scriptPubKey: String): ArkContract? {
+    override suspend fun get(scriptPubKey: String): Triple<ArkContract?, ContractState?, Map<String, String>?> {
         val contractEntity = storage.get(scriptPubKey)
         return if (contractEntity != null) {
-            contractParser.parse(contractEntity.walletId, contractEntity.type, contractEntity.additionalData)
+            Triple(
+                contractParser.parse(
+                    contractEntity.walletId,
+                    contractEntity.type,
+                    contractEntity.additionalData,
+                ),
+                contractEntity.state,
+                contractEntity.metadata,
+            )
         } else {
-            null
+            Triple(null, null, null)
         }
     }
 

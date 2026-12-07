@@ -5,7 +5,7 @@ import com.arkade.core.contracts.ContractState
 import com.arkade.storage.db.entities.ContractEntity
 
 interface ContractManager {
-    suspend fun getContract(scriptPubKey: String): ArkContract?
+    suspend fun getContract(scriptPubKey: String): Triple<ArkContract?, ContractState?, Map<String, String>?>
 
     suspend fun getContractEntities(
         scripts: Array<String>? = null,

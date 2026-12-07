@@ -93,32 +93,27 @@ class ContractServiceImpl(
 
                 val (contract, state, meta) = wallet.getNextContract(purpose, state, inputContracts)
 
-                val metadata =
-                    metadata?.let { metadata ->
-                        meta?.let { meta ->
-                            meta.toMutableMap().also {
-                                it.putAll(metadata)
-                            }
-                        } ?: metadata
-                    } ?: meta
+                val metadata = mergeContractMetadata(metadata, meta)
 
                 val network = wallet.serverInfo.network
                 val script = contract.getScriptPubKey(network)
 
-                val existing = wallet.getContract(script)
-                if (existing != null) {
-                    val existingEntity = ContractEntity.fromContract(existing, state, network)
+                val (existingContract, existingState, existingMeta) = wallet.getContract(script)
+                if (existingContract != null && existingState != null) {
+                    val existingEntity = ContractEntity.fromContract(existingContract, existingState, network, existingMeta)
                     if (existingEntity.isNotRecyclable()) {
                         Log.warning(
                             LOG_TAG,
                             "Cannot persist existing contract: script is unrecyclable",
                         )
-                        val (contract, state, metadata) =
+                        val (contract, state, meta) =
                             wallet.getNextContract(
                                 purpose,
                                 state,
                                 null,
                             )
+
+                        val metadata = mergeContractMetadata(metadata, meta)
                         wallet.saveContract(contract, state, metadata)
                         return@withLock contract
                     }
@@ -140,6 +135,18 @@ class ContractServiceImpl(
 
         return contract
     }
+
+    private fun mergeContractMetadata(
+        metadata: Map<String, String>?,
+        extraMeta: Map<String, String>?,
+    ): Map<String, String>? =
+        metadata?.let { metadata ->
+            extraMeta?.let { meta ->
+                meta.toMutableMap().also {
+                    it.putAll(metadata)
+                }
+            } ?: metadata
+        } ?: extraMeta
 
     companion object {
         const val LOG_TAG = "ContractServiceImpl"
