@@ -46,18 +46,19 @@ class ContractStorageImpl(
         scripts: Array<String>?,
         contractTypes: Array<String>?,
         state: ContractState?,
-    ): List<ContractEntity> {
-        val withScriptsOrTypes = scripts?.isNotEmpty() == true || contractTypes?.isNotEmpty() == true
-        val scripts = scripts ?: emptyArray()
-        val contractTypes = contractTypes ?: emptyArray()
-        return contractDao.getAll(
-            walletId,
-            scripts,
-            contractTypes,
-            withScriptsOrTypes,
-            state,
-        )
-    }
+    ): List<ContractEntity> =
+        mutex.withLock {
+            val withScriptsOrTypes = scripts?.isNotEmpty() == true || contractTypes?.isNotEmpty() == true
+            val scripts = scripts ?: emptyArray()
+            val contractTypes = contractTypes ?: emptyArray()
+            contractDao.getAll(
+                walletId,
+                scripts,
+                contractTypes,
+                withScriptsOrTypes,
+                state,
+            )
+        }
 
     override suspend fun deleteAll(walletId: String) = contractDao.deleteAll(walletId)
 
