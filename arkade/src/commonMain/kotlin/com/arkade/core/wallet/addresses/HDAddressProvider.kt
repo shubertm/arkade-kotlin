@@ -134,12 +134,7 @@ class HDAddressProvider(
                 )
 
             val script = contract.getScriptPubKey(serverInfo.network)
-            if (
-                isNotRecyclable(
-                    script,
-                    inputContracts?.map { it.getScriptPubKey(serverInfo.network) }?.toTypedArray() ?: emptyArray(),
-                )
-            ) {
+            if (isNotRecyclable(script)) {
                 return ArkPaymentContract(
                     wallet.id,
                     serverDescriptor,
@@ -165,22 +160,15 @@ class HDAddressProvider(
     ): String? {
         if (inputContracts.isNullOrEmpty()) return null
 
-        val inputScripts =
-            inputContracts
-                .map { contract ->
-                    contract.getScriptPubKey(network)
-                }.distinct()
-                .toTypedArray()
-
         inputContracts.filterIsInstance<ArkPaymentContract>().forEach { contract ->
-            if (isNotRecyclable(contract.getScriptPubKey(network), inputScripts)) return@forEach
+            if (isNotRecyclable(contract.getScriptPubKey(network))) return@forEach
             if (isOurDescriptor(contract.userDescriptor)) {
                 return contract.userDescriptor
             }
         }
 
         inputContracts.filterIsInstance<VHTLCContract>().forEach { contract ->
-            if (isNotRecyclable(contract.getScriptPubKey(network), inputScripts)) return@forEach
+            if (isNotRecyclable(contract.getScriptPubKey(network))) return@forEach
 
             if (isOurDescriptor(contract.receiverDescriptor)) {
                 return contract.receiverDescriptor
@@ -193,11 +181,8 @@ class HDAddressProvider(
         return null
     }
 
-    private suspend fun isNotRecyclable(
-        script: String,
-        inputScripts: Array<String>,
-    ): Boolean {
-        val storedContracts = wallet.getContractEntities(inputScripts)
+    private suspend fun isNotRecyclable(script: String): Boolean {
+        val storedContracts = wallet.getContractEntities()
 
         val nonRecyclableContracts =
             storedContracts
