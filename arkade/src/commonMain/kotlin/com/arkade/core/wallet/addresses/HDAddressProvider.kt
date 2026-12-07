@@ -11,6 +11,7 @@ import com.arkade.core.contracts.VHTLCContract
 import com.arkade.core.taproot.taprootDescriptor
 import com.arkade.core.toBlockHeight
 import com.arkade.core.wallet.Wallet
+import com.arkade.storage.db.entities.ContractEntity
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -122,7 +123,8 @@ class HDAddressProvider(
     private suspend fun sendToSelfContract(inputContracts: List<ArkContract>?): Pair<ArkContract, ContractState> {
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
         val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight()
-        val recycledDescriptor = tryGetRecyclableDescriptor(inputContracts, serverInfo.network)
+        val storedContracts = wallet.getContractEntities()
+        val recycledDescriptor = tryGetRecyclableDescriptor(inputContracts, storedContracts, serverInfo.network)
 
         return if (recycledDescriptor != null) {
             val contract =
@@ -134,7 +136,7 @@ class HDAddressProvider(
                 )
 
             val script = contract.getScriptPubKey(serverInfo.network)
-            if (isNotRecyclable(script)) {
+            if (isNotRecyclable(script, storedContracts)) {
                 return ArkPaymentContract(
                     wallet.id,
                     serverDescriptor,
@@ -156,19 +158,20 @@ class HDAddressProvider(
 
     private suspend fun tryGetRecyclableDescriptor(
         inputContracts: List<ArkContract>?,
+        storedContracts: List<ContractEntity>,
         network: Network,
     ): String? {
         if (inputContracts.isNullOrEmpty()) return null
 
         inputContracts.filterIsInstance<ArkPaymentContract>().forEach { contract ->
-            if (isNotRecyclable(contract.getScriptPubKey(network))) return@forEach
+            if (isNotRecyclable(contract.getScriptPubKey(network), storedContracts)) return@forEach
             if (isOurDescriptor(contract.userDescriptor)) {
                 return contract.userDescriptor
             }
         }
 
         inputContracts.filterIsInstance<VHTLCContract>().forEach { contract ->
-            if (isNotRecyclable(contract.getScriptPubKey(network))) return@forEach
+            if (isNotRecyclable(contract.getScriptPubKey(network), storedContracts)) return@forEach
 
             if (isOurDescriptor(contract.receiverDescriptor)) {
                 return contract.receiverDescriptor
@@ -181,9 +184,10 @@ class HDAddressProvider(
         return null
     }
 
-    private suspend fun isNotRecyclable(script: String): Boolean {
-        val storedContracts = wallet.getContractEntities()
-
+    private suspend fun isNotRecyclable(
+        script: String,
+        storedContracts: List<ContractEntity>,
+    ): Boolean {
         val nonRecyclableContracts =
             storedContracts
                 .filter { contract ->
