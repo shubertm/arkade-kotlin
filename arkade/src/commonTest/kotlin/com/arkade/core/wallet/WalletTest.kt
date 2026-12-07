@@ -39,6 +39,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 
@@ -57,6 +58,9 @@ expect abstract class WalletTest() : com.arkade.Test {
 
     @Test
     abstract fun should_store_and_retrieve_valid_ark_intents_successfully()
+
+    @Test
+    abstract fun should_not_load_wallet_on_a_different_network()
 }
 
 fun getArkServerInfo(): ArkServerInfo =
@@ -71,7 +75,7 @@ fun getArkServerInfo(): ArkServerInfo =
                 witnessProgram = "15048e41633084bfcae91d03b3c2bb7f6ac78440".hexToByteArray(),
             ),
         checkpointTapScript = "03a80040b27520dfcaec558c7e78cf3e38b898ba8a43cfb5727266bae32c5c5b3aeb32c558aa0bac",
-        network = Network.SIGNET,
+        network = Network.REGTEST,
         sessionDuration = 1.minutes,
         unilateralExitDelay = 2.days,
         boardingExitDelay = 180.days,
@@ -240,6 +244,27 @@ class SingleKeyWalletTest : WalletTest() {
                 assertEquals(index + 1, intents.size)
                 assertEquals(intent, intents[index])
             }
+        }
+    }
+
+    @Test
+    override fun should_not_load_wallet_on_a_different_network() {
+        runTest {
+            val nsec = "nsec1wr49duqpjavggh78ewu9zlcuvw5huh6x5kqweqwnmjgw78kqqt6qsk0w9k"
+            val wallet =
+                Wallet.create(
+                    nsec,
+                    serverInfo = serverInfo,
+                    dbBuilder = dbBuilder,
+                )
+            assertEquals(nsec, wallet.secret)
+            assertEquals(Wallet.Type.SINGLE_KEY, wallet.type)
+
+            wallet.save()
+
+            val newServerInfo = getArkServerInfo().copy(network = Network.TESTNET)
+
+            assertNull(Wallet.loadById(wallet.id, newServerInfo, dbBuilder))
         }
     }
 
@@ -473,6 +498,28 @@ class HDWalletTest : WalletTest() {
                 assertEquals(index + 1, intents.size)
                 assertEquals(intent, intents[index])
             }
+        }
+    }
+
+    @Test
+    override fun should_not_load_wallet_on_a_different_network() {
+        runTest {
+            val secret = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+            val wallet =
+                Wallet.create(
+                    secret,
+                    serverInfo = serverInfo,
+                    dbBuilder = dbBuilder,
+                )
+            assertEquals(secret, wallet.secret)
+            assertEquals(Wallet.Type.HD, wallet.type)
+            assertEquals(0, wallet.lastUsedIndex)
+
+            wallet.save()
+
+            val newServerInfo = getArkServerInfo().copy(network = Network.TESTNET)
+
+            assertNull(Wallet.loadById(wallet.id, newServerInfo, dbBuilder))
         }
     }
 

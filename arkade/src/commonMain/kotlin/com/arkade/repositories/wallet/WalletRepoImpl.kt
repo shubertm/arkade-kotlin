@@ -71,7 +71,7 @@ internal class WalletRepoImpl(
      * @return A list of [Wallet] objects; empty list if no wallets are stored.
      */
     override suspend fun loadWallets(serverInfo: ArkServerInfo): List<Wallet> =
-        storage.loadWallets().map { entity ->
+        storage.loadWallets().mapNotNull { entity ->
             entity.toWallet(serverInfo, this)
         }
 

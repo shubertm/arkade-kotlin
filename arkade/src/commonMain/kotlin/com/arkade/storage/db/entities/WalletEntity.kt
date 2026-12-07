@@ -8,6 +8,8 @@ import com.arkade.core.bitcoin.Network
 import com.arkade.core.wallet.Wallet
 import com.arkade.core.wallet.WalletImpl
 import com.arkade.repositories.wallet.WalletRepo
+import com.arkade.utils.Log
+import com.arkade.utils.error
 
 @Entity(
     "wallets",
@@ -34,10 +36,15 @@ data class WalletEntity(
     fun toWallet(
         serverInfo: ArkServerInfo,
         repo: WalletRepo,
-    ): Wallet {
+    ): Wallet? {
         if (network != serverInfo.network) {
-            throw UnsupportedOperationException("Cannot load $network wallet on ${serverInfo.network}")
+            Log.error(LOG_TAG, "Failed to load wallet $id: Cannot load $network wallet on ${serverInfo.network}")
+            return null
         }
         return WalletImpl(repo, id, secret, destination, type, accountDescriptor, lastUsedIndex, serverInfo)
+    }
+
+    companion object {
+        private const val LOG_TAG = "WalletEntity"
     }
 }

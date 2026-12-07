@@ -29,4 +29,7 @@ actual abstract class WalletTest actual constructor() : com.arkade.Test() {
 
     @Test
     actual abstract fun should_store_and_retrieve_valid_ark_intents_successfully()
+
+    @org.junit.Test
+    actual abstract fun should_not_load_wallet_on_a_different_network()
 }
