@@ -600,7 +600,7 @@ private fun vtxoFromJson(json: JsonElement): Pair<Vtxo.Data, String> {
     ) to comment
 }
 
-private fun contractFromJson(
+private suspend fun contractFromJson(
     json: JsonElement,
     walletId: String,
 ): Pair<ArkContract, ContractState> {
