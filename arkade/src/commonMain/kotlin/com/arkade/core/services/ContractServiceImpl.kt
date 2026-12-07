@@ -38,29 +38,34 @@ class ContractServiceImpl(
         contract: ArkContract,
         state: ContractState,
         metadata: Map<String, String>?,
-    ) = mutex.withLock {
-        Log.debug(LOG_TAG, "Importing contract for wallet ${wallet.id} with state $state")
+    ) {
+        mutex.withLock {
+            Log.debug(LOG_TAG, "Importing contract for wallet ${wallet.id} with state $state")
 
-        val contractServerKey =
-            if (contract.serverDescriptor != null) {
-                pubKeyFromTaprootDescriptor(contract.serverDescriptor)
-                    .toXOnlyPubKey()
-                    .value
+            val contractServerKey =
+                if (contract.serverDescriptor != null) {
+                    pubKeyFromTaprootDescriptor(contract.serverDescriptor)
+                        .toXOnlyPubKey()
+                        .value
+                        .toHex()
+                } else {
+                    null
+                }
+
+            if (contractServerKey != null &&
+                contractServerKey !=
+                wallet.serverInfo.signerPubKey.value
                     .toHex()
-            } else {
-                null
+            ) {
+                Log.warning(
+                    LOG_TAG,
+                    "Cannot import contract for wallet ${wallet.id}: server key mismatch",
+                )
+                throw UnsupportedOperationException("Cannot import contract with different server key")
             }
 
-        if (contractServerKey != null &&
-            contractServerKey !=
-            wallet.serverInfo.signerPubKey.value
-                .toHex()
-        ) {
-            Log.warning(LOG_TAG, "Cannot import contract for wallet ${wallet.id}: server key mismatch")
-            throw UnsupportedOperationException("Cannot import contract with different server key")
+            wallet.saveContract(contract, state, metadata)
         }
-
-        wallet.saveContract(contract, state, metadata)
 
         val newContractActionEvent = NewContractActionEvent(contract)
         eventHandlers.safelyHandleEvent(newContractActionEvent)
@@ -77,37 +82,40 @@ class ContractServiceImpl(
         state: ContractState,
         inputContracts: List<ArkContract>? = null,
         metadata: Map<String, String>? = null,
-    ): ArkContract =
-        mutex.withLock {
-            Log.debug(
-                LOG_TAG,
-                "Deriving $purpose contract for wallet ${wallet.id} with state $state, inputContracts: ${inputContracts?.size}",
-            )
+    ): ArkContract {
+        val contract =
+            mutex.withLock {
+                Log.debug(
+                    LOG_TAG,
+                    "Deriving $purpose contract for wallet ${wallet.id} with state $state, inputContracts: ${inputContracts?.size}",
+                )
 
-            val (contract, state, meta) = wallet.getNextContract(purpose, state, inputContracts)
+                val (contract, state, meta) = wallet.getNextContract(purpose, state, inputContracts)
 
-            val metadata =
-                metadata?.let { metadata ->
-                    meta?.let { meta ->
-                        meta.toMutableMap().also {
-                            it.putAll(metadata)
-                        }
-                    } ?: metadata
-                } ?: meta
+                val metadata =
+                    metadata?.let { metadata ->
+                        meta?.let { meta ->
+                            meta.toMutableMap().also {
+                                it.putAll(metadata)
+                            }
+                        } ?: metadata
+                    } ?: meta
 
-            wallet.saveContract(contract, state, metadata)
+                wallet.saveContract(contract, state, metadata)
+                contract
+            }
 
-            val newContractActionEvent = NewContractActionEvent(contract)
-            eventHandlers.safelyHandleEvent(newContractActionEvent)
+        val newContractActionEvent = NewContractActionEvent(contract)
+        eventHandlers.safelyHandleEvent(newContractActionEvent)
 
-            val scriptPubKey = contract.getScriptPubKey(wallet.serverInfo.network)
-            Log.info(
-                LOG_TAG,
-                "Derived $purpose contract for wallet ${wallet.id} (type=${contract.type}, script=$scriptPubKey)",
-            )
+        val scriptPubKey = contract.getScriptPubKey(wallet.serverInfo.network)
+        Log.info(
+            LOG_TAG,
+            "Derived $purpose contract for wallet ${wallet.id} (type=${contract.type}, script=$scriptPubKey)",
+        )
 
-            contract
-        }
+        return contract
+    }
 
     companion object {
         const val LOG_TAG = "ContractServiceImpl"

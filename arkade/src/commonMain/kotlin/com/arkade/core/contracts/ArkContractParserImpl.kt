@@ -90,7 +90,7 @@ class ArkContractParserImpl {
      * @param parser the parser to add to the registry.
      */
     fun registerParser(parser: ArkContractParser) {
-        parsers.removeIf { it.type == parser.type }
+        parsers.removeAll { it.type == parser.type }
         parsers.add(parser)
     }
 
