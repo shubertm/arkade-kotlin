@@ -8,6 +8,7 @@ import com.arkade.core.events.NewContractActionEvent
 import com.arkade.core.taproot.pubKeyFromTaprootDescriptor
 import com.arkade.core.toXOnlyPubKey
 import com.arkade.core.wallet.Wallet
+import com.arkade.storage.db.entities.ContractEntity
 import com.arkade.utils.Log
 import com.arkade.utils.debug
 import com.arkade.utils.info
@@ -101,7 +102,30 @@ class ContractServiceImpl(
                         } ?: metadata
                     } ?: meta
 
+                val network = wallet.serverInfo.network
+                val script = contract.getScriptPubKey(network)
+
+                val existing = wallet.getContract(script)
+                if (existing != null) {
+                    val existingEntity = ContractEntity.fromContract(existing, state, network)
+                    if (existingEntity.isNotRecyclable()) {
+                        Log.warning(
+                            LOG_TAG,
+                            "Cannot persist existing contract: script is unrecyclable",
+                        )
+                        val (contract, state, metadata) =
+                            wallet.getNextContract(
+                                purpose,
+                                state,
+                                null,
+                            )
+                        wallet.saveContract(contract, state, metadata)
+                        return@withLock contract
+                    }
+                }
+
                 wallet.saveContract(contract, state, metadata)
+
                 contract
             }
 

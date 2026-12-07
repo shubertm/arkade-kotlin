@@ -133,7 +133,7 @@ internal class WalletRepoImpl(
      * @return the matching [ArkContract].
      * @throws IllegalArgumentException if no contract with the given [scriptPubKey] exists.
      */
-    override suspend fun getContract(scriptPubKey: String): ArkContract = contractRepo.get(scriptPubKey)
+    override suspend fun getContract(scriptPubKey: String): ArkContract? = contractRepo.get(scriptPubKey)
 
     /**
      * Retrieves all contracts belonging to the specified wallets.

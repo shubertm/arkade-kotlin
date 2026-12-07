@@ -128,6 +128,8 @@ class WalletImpl(
         repo.saveContract(contract, state, serverInfo.network, metadata)
     }
 
+    override suspend fun getContract(scriptPubKey: String): ArkContract? = repo.getContract(scriptPubKey)
+
     /**
      * Retrieves all contracts stored for this wallet.
      *

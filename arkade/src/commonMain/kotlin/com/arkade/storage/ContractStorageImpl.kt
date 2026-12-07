@@ -5,8 +5,6 @@ import com.arkade.core.contracts.ContractState
 import com.arkade.di.ArkadeDI
 import com.arkade.storage.db.Database
 import com.arkade.storage.db.entities.ContractEntity
-import com.arkade.utils.Log
-import com.arkade.utils.warning
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koin.core.parameter.parametersOf
@@ -28,15 +26,10 @@ class ContractStorageImpl(
 
     override suspend fun save(contract: ContractEntity) =
         mutex.withLock {
-            val existingEntity = contractDao.get(contract.scriptPubKey)
-            if (existingEntity != null && existingEntity.isNotRecyclable()) {
-                Log.warning(LOG_TAG, "Cannot persist existing contract: script is unrecyclable")
-                return@withLock
-            }
             contractDao.save(contract)
         }
 
-    override suspend fun get(scriptPubKey: String): ContractEntity? = contractDao.get(scriptPubKey)
+    override suspend fun get(scriptPubKey: String): ContractEntity? = mutex.withLock { contractDao.get(scriptPubKey) }
 
     override suspend fun getAll(
         walletIds: Array<String>,

@@ -106,7 +106,7 @@ interface WalletRepo : WalletIntentManager {
      * @return the [ArkContract] matching the given [scriptPubKey].
      * @throws IllegalArgumentException if no contract with the given [scriptPubKey] exists.
      */
-    suspend fun getContract(scriptPubKey: String): ArkContract
+    suspend fun getContract(scriptPubKey: String): ArkContract?
 
     /**
      * Retrieves all [ArkContract] instances belonging to the specified wallets.
