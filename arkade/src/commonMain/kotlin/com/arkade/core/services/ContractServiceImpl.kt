@@ -8,7 +8,6 @@ import com.arkade.core.events.NewContractActionEvent
 import com.arkade.core.taproot.pubKeyFromTaprootDescriptor
 import com.arkade.core.toXOnlyPubKey
 import com.arkade.core.wallet.Wallet
-import com.arkade.storage.db.entities.ContractEntity
 import com.arkade.utils.Log
 import com.arkade.utils.debug
 import com.arkade.utils.info
@@ -95,31 +94,22 @@ class ContractServiceImpl(
 
                 val metadata = mergeContractMetadata(metadata, meta)
 
-                val network = wallet.serverInfo.network
-                val script = contract.getScriptPubKey(network)
-
-                val (existingContract, existingState, existingMeta) = wallet.getContract(script)
-                if (existingContract != null && existingState != null) {
-                    val existingEntity = ContractEntity.fromContract(existingContract, existingState, network, existingMeta)
-                    if (existingEntity.isNotRecyclable()) {
-                        Log.warning(
-                            LOG_TAG,
-                            "Cannot persist existing contract: script is unrecyclable",
+                if (!wallet.trySaveRecycledContract(contract, state, metadata)) {
+                    Log.warning(
+                        LOG_TAG,
+                        "Cannot persist existing contract: script is unrecyclable",
+                    )
+                    val (contract, state, meta) =
+                        wallet.getNextContract(
+                            purpose,
+                            state,
+                            null,
                         )
-                        val (contract, state, meta) =
-                            wallet.getNextContract(
-                                purpose,
-                                state,
-                                null,
-                            )
 
-                        val metadata = mergeContractMetadata(metadata, meta)
-                        wallet.saveContract(contract, state, metadata)
-                        return@withLock contract
-                    }
+                    val metadata = mergeContractMetadata(metadata, meta)
+                    wallet.saveContract(contract, state, metadata)
+                    return@withLock contract
                 }
-
-                wallet.saveContract(contract, state, metadata)
 
                 contract
             }

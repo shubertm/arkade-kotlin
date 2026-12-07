@@ -21,6 +21,8 @@ interface ContractStorage {
      */
     suspend fun save(contract: ContractEntity)
 
+    suspend fun saveRecycled(contract: ContractEntity): Boolean
+
     /**
      * Retrieves a single [ContractEntity] by its primary key.
      *

@@ -29,6 +29,11 @@ class ContractStorageImpl(
             contractDao.save(contract)
         }
 
+    override suspend fun saveRecycled(contract: ContractEntity): Boolean =
+        mutex.withLock {
+            contractDao.saveRecycled(contract)
+        }
+
     override suspend fun get(scriptPubKey: String): ContractEntity? = mutex.withLock { contractDao.get(scriptPubKey) }
 
     override suspend fun getAll(

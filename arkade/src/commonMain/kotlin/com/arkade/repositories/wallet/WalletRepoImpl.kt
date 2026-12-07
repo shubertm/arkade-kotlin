@@ -126,6 +126,13 @@ internal class WalletRepoImpl(
         metadata: Map<String, String>?,
     ) = contractRepo.save(contract, state, network, metadata)
 
+    override suspend fun saveRecycledContract(
+        contract: ArkContract,
+        state: ContractState,
+        network: Network,
+        metadata: Map<String, String>?,
+    ) = contractRepo.saveRecycled(contract, state, network, metadata)
+
     /**
      * Retrieves a single [ArkContract] by its P2TR `scriptPubKey`.
      *

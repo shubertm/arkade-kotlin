@@ -33,6 +33,13 @@ interface ContractRepo {
         metadata: Map<String, String>?,
     )
 
+    suspend fun saveRecycled(
+        contract: ArkContract,
+        state: ContractState,
+        network: Network,
+        metadata: Map<String, String>?,
+    ): Boolean
+
     /**
      * Retrieves a single [ArkContract] by its P2TR `scriptPubKey`.
      *

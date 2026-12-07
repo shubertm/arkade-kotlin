@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.arkade.core.contracts.ContractState
 import com.arkade.storage.db.entities.ContractEntity
 
@@ -24,6 +25,16 @@ interface ContractDao {
      */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(contract: ContractEntity)
+
+    @Transaction
+    suspend fun saveRecycled(contract: ContractEntity): Boolean {
+        val existingEntity = get(contract.scriptPubKey)
+        if (existingEntity != null && existingEntity.isNotRecyclable()) {
+            return false
+        }
+        save(contract)
+        return true
+    }
 
     /**
      * Returns the [ContractEntity] whose `scriptPubKey` matches [scriptPubKey], or `null` if absent.

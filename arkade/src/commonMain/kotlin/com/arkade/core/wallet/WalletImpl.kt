@@ -128,6 +128,15 @@ class WalletImpl(
         repo.saveContract(contract, state, serverInfo.network, metadata)
     }
 
+    override suspend fun trySaveRecycledContract(
+        contract: ArkContract,
+        state: ContractState,
+        metadata: Map<String, String>?,
+    ): Boolean {
+        if (contract.walletId != id) contract.updateWalletId(id)
+        return repo.saveRecycledContract(contract, state, serverInfo.network, metadata)
+    }
+
     override suspend fun getContract(scriptPubKey: String): Triple<ArkContract?, ContractState?, Map<String, String>?> =
         repo.getContract(scriptPubKey)
 

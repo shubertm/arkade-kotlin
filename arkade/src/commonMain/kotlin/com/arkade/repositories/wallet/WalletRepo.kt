@@ -99,6 +99,13 @@ interface WalletRepo : WalletIntentManager {
         metadata: Map<String, String>? = null,
     )
 
+    suspend fun saveRecycledContract(
+        contract: ArkContract,
+        state: ContractState,
+        network: Network,
+        metadata: Map<String, String>? = null,
+    ): Boolean
+
     /**
      * Retrieves a single [ArkContract] by its P2TR `scriptPubKey`.
      *

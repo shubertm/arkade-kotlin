@@ -46,6 +46,17 @@ class ContractRepoImpl(
         storage.save(contractEntity)
     }
 
+    override suspend fun saveRecycled(
+        contract: ArkContract,
+        state: ContractState,
+        network: Network,
+        metadata: Map<String, String>?,
+    ): Boolean {
+        val contractEntity = ContractEntity.fromContract(contract, state, network)
+        if (!metadata.isNullOrEmpty()) contractEntity.metadata = metadata
+        return storage.saveRecycled(contractEntity)
+    }
+
     /**
      * Fetches a single [ContractEntity] by [scriptPubKey] and parses it back to an [ArkContract].
      *
