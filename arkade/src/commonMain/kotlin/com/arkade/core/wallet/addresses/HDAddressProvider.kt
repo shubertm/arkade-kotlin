@@ -123,8 +123,7 @@ class HDAddressProvider(
     private suspend fun sendToSelfContract(inputContracts: List<ArkContract>?): Pair<ArkContract, ContractState> {
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
         val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight()
-        val storedContracts = wallet.getContractEntities()
-        val recycledDescriptor = tryGetRecyclableDescriptor(inputContracts, storedContracts, serverInfo.network)
+        val recycledDescriptor = tryGetRecyclableDescriptor(inputContracts, serverInfo.network)
 
         return if (recycledDescriptor != null) {
             val contract =
@@ -136,6 +135,8 @@ class HDAddressProvider(
                 )
 
             val script = contract.getScriptPubKey(serverInfo.network)
+            val storedContracts = wallet.getContractEntities()
+
             if (isNotRecyclable(script, storedContracts)) {
                 return ArkPaymentContract(
                     wallet.id,
@@ -158,10 +159,11 @@ class HDAddressProvider(
 
     private suspend fun tryGetRecyclableDescriptor(
         inputContracts: List<ArkContract>?,
-        storedContracts: List<ContractEntity>,
         network: Network,
     ): String? {
         if (inputContracts.isNullOrEmpty()) return null
+
+        val storedContracts = wallet.getContractEntities()
 
         inputContracts.filterIsInstance<ArkPaymentContract>().forEach { contract ->
             if (isNotRecyclable(contract.getScriptPubKey(network), storedContracts)) return@forEach
