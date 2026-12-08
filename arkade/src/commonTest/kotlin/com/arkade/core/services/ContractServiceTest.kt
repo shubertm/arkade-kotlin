@@ -418,7 +418,7 @@ class ContractServiceTest : com.arkade.Test() {
                 hdWallet.getNextContract(
                     Purpose.SEND_TO_SELF,
                     ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE,
-                    listOf(contract),
+                    null,
                 )
 
             assertNotEquals(inputContractScript, retriedContract.getScriptPubKey(serverInfo.network))
