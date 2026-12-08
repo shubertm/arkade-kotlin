@@ -24,7 +24,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.koin.core.parameter.parametersOf
-import kotlin.contracts.contract
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -415,14 +414,14 @@ class ContractServiceTest : com.arkade.Test() {
 
             assertEquals(ContractState.ACTIVE, importedContract.state)
 
-            val derivedContract =
-                service.derive(
+            val (retriedContract, _, _) =
+                hdWallet.getNextContract(
                     Purpose.SEND_TO_SELF,
-                    listOf(contract),
                     ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE,
+                    listOf(contract),
                 )
 
-            assertNotEquals(inputContractScript, derivedContract.getScriptPubKey(serverInfo.network))
+            assertNotEquals(inputContractScript, retriedContract.getScriptPubKey(serverInfo.network))
         }
     }
 
