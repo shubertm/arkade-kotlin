@@ -90,16 +90,16 @@ class ContractServiceImpl(
                     "Deriving $purpose contract for wallet ${wallet.id} with state $state, inputContracts: ${inputContracts?.size}",
                 )
 
-                val (contract, state, meta) = wallet.getNextContract(purpose, state, inputContracts)
+                val (contract, newState, meta) = wallet.getNextContract(purpose, state, inputContracts)
 
                 val metadata = mergeContractMetadata(metadata, meta)
 
-                if (!wallet.trySaveRecycledContract(contract, state, metadata)) {
+                if (!wallet.trySaveRecycledContract(contract, newState, metadata)) {
                     Log.warning(
                         LOG_TAG,
                         "Cannot persist existing contract: script is unrecyclable",
                     )
-                    val (contract, state, meta) =
+                    val (contract, newState, meta) =
                         wallet.getNextContract(
                             purpose,
                             state,
@@ -107,7 +107,7 @@ class ContractServiceImpl(
                         )
 
                     val metadata = mergeContractMetadata(metadata, meta)
-                    wallet.saveContract(contract, state, metadata)
+                    wallet.saveContract(contract, newState, metadata)
                     return@withLock contract
                 }
 

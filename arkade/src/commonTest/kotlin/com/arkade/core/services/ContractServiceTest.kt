@@ -24,9 +24,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.koin.core.parameter.parametersOf
+import kotlin.contracts.contract
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -380,6 +382,47 @@ class ContractServiceTest : com.arkade.Test() {
                 ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE,
                 storedDerivedContract.state,
             )
+        }
+    }
+
+    @Test
+    fun should_not_overwrite_imported_contract_soon_after_selection_with_derive() {
+        runTest {
+            val (_, hdWallet) = setupWallets()
+            val service = setup(hdWallet)
+
+            val contract =
+                ArkPaymentContract(
+                    hdWallet.id,
+                    serverInfo.signerPubKey.taprootDescriptor(),
+                    hdWallet.addressProvider.getNextSigningDescriptor(),
+                    serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight(),
+                )
+
+            val (nextContract, newState, meta) =
+                hdWallet.getNextContract(
+                    Purpose.SEND_TO_SELF,
+                    ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE,
+                    listOf(contract),
+                )
+
+            service.import(contract, ContractState.ACTIVE)
+
+            assertFalse(hdWallet.trySaveRecycledContract(nextContract, newState, meta))
+
+            val inputContractScript = contract.getScriptPubKey(serverInfo.network)
+            val importedContract = hdWallet.getContractEntities().single { it.scriptPubKey == inputContractScript }
+
+            assertEquals(ContractState.ACTIVE, importedContract.state)
+
+            val derivedContract =
+                service.derive(
+                    Purpose.SEND_TO_SELF,
+                    listOf(contract),
+                    ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE,
+                )
+
+            assertNotEquals(inputContractScript, derivedContract.getScriptPubKey(serverInfo.network))
         }
     }
 
