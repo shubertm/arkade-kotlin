@@ -27,6 +27,7 @@ import org.koin.core.parameter.parametersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ContractServiceTest : com.arkade.Test() {
@@ -330,6 +331,55 @@ class ContractServiceTest : com.arkade.Test() {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    fun should_not_overwrite_sync_imported_contract_with_derive() {
+        runTest {
+            val (_, hdWallet) = setupWallets()
+            val service = setup(hdWallet)
+            val service1 = setup(hdWallet)
+            val contract =
+                ArkPaymentContract(
+                    hdWallet.id,
+                    serverInfo.signerPubKey.taprootDescriptor(),
+                    hdWallet.addressProvider.getNextSigningDescriptor(),
+                    serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight(),
+                )
+
+            service.import(contract, ContractState.ACTIVE)
+            val derivedContract =
+                service1.derive(
+                    Purpose.SEND_TO_SELF,
+                    listOf(contract),
+                    ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE,
+                )
+
+            val storedContracts = hdWallet.getContractEntities()
+
+            val network = serverInfo.network
+            val inputContractScript = contract.getScriptPubKey(network)
+            val derivedContractScript = derivedContract.getScriptPubKey(network)
+
+            val storedDerivedContract =
+                storedContracts.single { it.scriptPubKey == derivedContractScript }
+            val storedImportedContract =
+                storedContracts.single {
+                    it.scriptPubKey == inputContractScript
+                }
+
+            assertNotEquals(inputContractScript, derivedContractScript)
+
+            assertEquals(
+                ContractState.ACTIVE,
+                storedImportedContract.state,
+            )
+
+            assertEquals(
+                ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE,
+                storedDerivedContract.state,
+            )
         }
     }
 
