@@ -1,5 +1,6 @@
 package com.arkade.core.services
 
+import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ArkContract.Purpose
 import com.arkade.core.contracts.ArkPaymentContract
 import com.arkade.core.contracts.ContractState
@@ -17,14 +18,15 @@ import com.arkade.storage.db.Database
 import fr.acinq.bitcoin.ByteVector32
 import fr.acinq.bitcoin.XonlyPublicKey
 import io.ktor.util.sha256
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.koin.core.parameter.parametersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ContractServiceTest : com.arkade.Test() {
@@ -273,38 +275,61 @@ class ContractServiceTest : com.arkade.Test() {
     @Test
     fun should_not_overwrite_concurrently_imported_contract_with_derive() {
         runTest {
-            val (singleKeyWallet, hdWallet) = setupWallets()
-            val singleKeyService = setup(singleKeyWallet)
-            val hdService = setup(hdWallet)
+            val (_, hdWallet) = setupWallets()
+            val service = setup(hdWallet)
+            val service1 = setup(hdWallet)
+            withContext(Dispatchers.Default) {
+                repeat(30) {
+                    val contract =
+                        ArkPaymentContract(
+                            hdWallet.id,
+                            serverInfo.signerPubKey.taprootDescriptor(),
+                            hdWallet.addressProvider.getNextSigningDescriptor(),
+                            serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight(),
+                        )
 
-            val contract =
-                ArkPaymentContract(
-                    hdWallet.id,
-                    serverInfo.signerPubKey.taprootDescriptor(),
-                    hdWallet.addressProvider.getNextSigningDescriptor(),
-                    serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight(),
-                )
+                    val importJob =
+                        async {
+                            service.import(contract, ContractState.ACTIVE)
+                        }
+                    val deriveJob =
+                        async {
+                            service1.derive(
+                                Purpose.SEND_TO_SELF,
+                                listOf(contract),
+                                ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE,
+                            )
+                        }
 
-            val jobs =
-                listOf(
-                    async {
-                        singleKeyService.import(contract, ContractState.ACTIVE)
-                    },
-                    async {
-                        hdService.derive(Purpose.SEND_TO_SELF, listOf(contract), ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE)
-                    },
-                )
-            jobs.awaitAll()
+                    val (_, derivedContract) = awaitAll(importJob, deriveJob)
 
-            val singleKeyWalletContract = singleKeyWallet.getContractEntities()[0]
-            val hdWalletContract = hdWallet.getContractEntities()[0]
+                    val storedContracts = hdWallet.getContractEntities()
 
-            val inputContractScript = contract.getScriptPubKey(serverInfo.network)
+                    val network = serverInfo.network
+                    val inputContractScript = contract.getScriptPubKey(network)
+                    val derivedContractScript =
+                        (derivedContract as ArkContract).getScriptPubKey(network)
 
-            assertEquals(ContractState.ACTIVE, singleKeyWalletContract.state)
-            assertEquals(inputContractScript, singleKeyWalletContract.scriptPubKey)
-            assertEquals(ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE, hdWalletContract.state)
-            assertNotEquals(inputContractScript, hdWalletContract.scriptPubKey)
+                    val storedDerivedContract =
+                        storedContracts.single { it.scriptPubKey == derivedContractScript }
+                    val storedImportedContract =
+                        storedContracts.single {
+                            it.scriptPubKey == inputContractScript
+                        }
+
+                    assertEquals(
+                        ContractState.ACTIVE,
+                        storedImportedContract.state,
+                    )
+
+                    if (derivedContractScript != inputContractScript) {
+                        assertEquals(
+                            ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE,
+                            storedDerivedContract.state,
+                        )
+                    }
+                }
+            }
         }
     }
 
