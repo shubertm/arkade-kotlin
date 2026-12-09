@@ -25,6 +25,14 @@ interface AddressProvider {
      */
     suspend fun getNextSigningDescriptor(): String
 
+    /**
+     * Derives the next [ArkContract] for the given [purpose], [state], and optional [inputContracts].
+     *
+     * @param purpose The purpose for the contract (e.g. BOARDING, SEND_TO_SELF).
+     * @param state The lifecycle state to assign to the new contract.
+     * @param inputContracts Optional input contracts candidate for descriptor recycling.
+     * @return A [Triple] containing the derived [ArkContract], its target [ContractState], and optional metadata.
+     */
     suspend fun getNextContract(
         purpose: ArkContract.Purpose,
         state: ContractState,

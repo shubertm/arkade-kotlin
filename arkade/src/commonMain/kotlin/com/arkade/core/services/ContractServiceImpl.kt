@@ -15,18 +15,45 @@ import com.arkade.utils.warning
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/**
+ * Implementation of [ContractService] backed by a [Wallet] instance and an event dispatcher.
+ *
+ * Serializes derivation and import operations with a [Mutex] to guarantee thread safety and prevent race conditions
+ * when persisting contracts or recycling descriptors. Upon successful contract derivation or import, fires
+ * a [NewContractActionEvent] to all registered [eventHandlers].
+ *
+ * @param wallet The wallet instance used to derive, validate, and persist contracts.
+ * @param eventHandlers Event handlers notified when a new contract action occurs.
+ */
 class ContractServiceImpl(
     private val wallet: Wallet,
     private val eventHandlers: Iterable<EventHandler<NewContractActionEvent>>,
 ) : ContractService {
     private val mutex = Mutex()
 
+    /**
+     * Derives a contract for the specified [purpose] and lifecycle [state].
+     *
+     * @param purpose The purpose of the derived contract.
+     * @param state The initial [ContractState] to associate with the contract.
+     * @param metadata Optional metadata to store alongside the contract.
+     * @return The derived [ArkContract].
+     */
     override suspend fun derive(
         purpose: ArkContract.Purpose,
         state: ContractState,
         metadata: Map<String, String>?,
     ): ArkContract = deriveContract(purpose, state, metadata = metadata)
 
+    /**
+     * Derives a contract for the specified [purpose] and lifecycle [state], considering [inputContracts] for descriptor recycling.
+     *
+     * @param purpose The purpose of the derived contract.
+     * @param inputContracts Input contracts candidate for descriptor recycling.
+     * @param state The initial [ContractState] to associate with the contract.
+     * @param metadata Optional metadata to store alongside the contract.
+     * @return The derived [ArkContract].
+     */
     override suspend fun derive(
         purpose: ArkContract.Purpose,
         inputContracts: List<ArkContract>,
@@ -34,6 +61,17 @@ class ContractServiceImpl(
         metadata: Map<String, String>?,
     ): ArkContract = deriveContract(purpose, state, inputContracts, metadata)
 
+    /**
+     * Imports [contract] into the wallet with the given [state] and [metadata].
+     *
+     * Ensures that the contract's server key matches the wallet's server signer key before saving.
+     * Triggers a [NewContractActionEvent] upon completion.
+     *
+     * @param contract The contract to import.
+     * @param state The lifecycle state to assign to the contract.
+     * @param metadata Optional metadata to store alongside the contract.
+     * @throws UnsupportedOperationException If the contract's server key differs from the wallet's server key.
+     */
     override suspend fun import(
         contract: ArkContract,
         state: ContractState,
@@ -77,6 +115,12 @@ class ContractServiceImpl(
         )
     }
 
+    /**
+     * Internal helper to derive a contract under lock, handle script recycling fallbacks, and dispatch action events.
+     *
+     * If saving a recycled descriptor contract fails because the script is unrecyclable, it falls back to
+     * deriving a fresh contract using the next available descriptor.
+     */
     private suspend fun deriveContract(
         purpose: ArkContract.Purpose,
         state: ContractState,
@@ -126,6 +170,9 @@ class ContractServiceImpl(
         return contract
     }
 
+    /**
+     * Merges explicit [metadata] with contract-provided [extraMeta], giving precedence to [metadata].
+     */
     private fun mergeContractMetadata(
         metadata: Map<String, String>?,
         extraMeta: Map<String, String>?,

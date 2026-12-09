@@ -99,6 +99,15 @@ interface WalletRepo : WalletIntentManager {
         metadata: Map<String, String>? = null,
     )
 
+    /**
+     * Persists an [ArkContract] with a recycled descriptor/script if eligible.
+     *
+     * @param contract The contract to persist.
+     * @param state The target [ContractState].
+     * @param network The Bitcoin network used to derive scriptPubKey.
+     * @param metadata Optional metadata map.
+     * @return `true` if saved successfully, `false` otherwise.
+     */
     suspend fun saveRecycledContract(
         contract: ArkContract,
         state: ContractState,
@@ -141,6 +150,15 @@ interface WalletRepo : WalletIntentManager {
         state: ContractState? = null,
     ): List<ArkContract>
 
+    /**
+     * Retrieves raw [ContractEntity] rows for [walletId], filtered by optional scripts, types, and state.
+     *
+     * @param walletId The wallet identifier.
+     * @param scripts Optional filter for scriptPubKeys.
+     * @param contractTypes Optional filter for contract type identifiers.
+     * @param state Optional filter for lifecycle state.
+     * @return List of matching [ContractEntity] instances.
+     */
     suspend fun getContractEntities(
         walletId: String,
         scripts: Array<String>? = null,
@@ -155,5 +173,8 @@ interface WalletRepo : WalletIntentManager {
      */
     suspend fun deleteContracts(walletId: String)
 
+    /**
+     * Deletes all [ArkContract] instances across all wallets.
+     */
     suspend fun deleteContracts()
 }

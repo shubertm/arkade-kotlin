@@ -61,8 +61,22 @@ fun pubKeyFromTaprootDescriptor(descriptor: String): String {
     return pubKeyFromSingleKeyTaprootDescriptor(descriptor)
 }
 
+/**
+ * Wraps this [XonlyPublicKey] in a canonical `tr(<xOnlyPubKeyHex>)` Taproot descriptor string.
+ *
+ * @return The Taproot descriptor string.
+ */
 fun XonlyPublicKey.taprootDescriptor(): String = "tr(${this.value.toHex()})"
 
+/**
+ * Extracts and derives the x-only public key from a single-key or HD account Taproot descriptor.
+ *
+ * For HD descriptors of the form `tr([<fingerprint>/...]<extendedPubKey>/<path>)`, decodes the extended
+ * public key, derives the child public key along `<path>`, and returns its x-only public key as a hex string.
+ *
+ * @param descriptor The Taproot descriptor string.
+ * @return The hex-encoded x-only public key derived from the descriptor.
+ */
 fun pubKeyFromSingleKeyTaprootDescriptor(descriptor: String): String {
     val accountPubKeyStr = descriptor.substringAfter("]").substringBefore("/")
     val (_, accountPubKey) = DeterministicWallet.ExtendedPublicKey.decode(accountPubKeyStr)

@@ -26,6 +26,12 @@ interface ContractDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(contract: ContractEntity)
 
+    /**
+     * Saves a recycled [ContractEntity] in a Room transaction if the existing contract (if any) is recyclable.
+     *
+     * @param contract The contract entity to save.
+     * @return `true` if saved successfully, `false` if the existing contract is not recyclable.
+     */
     @Transaction
     suspend fun saveRecycled(contract: ContractEntity): Boolean {
         val existingEntity = get(contract.scriptPubKey)
@@ -106,6 +112,9 @@ interface ContractDao {
     @Query("DELETE FROM contracts WHERE walletId = :walletId")
     suspend fun deleteAll(walletId: String)
 
+    /**
+     * Deletes all rows from the `contracts` table across all wallets.
+     */
     @Query("DELETE FROM contracts")
     suspend fun deleteAll()
 }

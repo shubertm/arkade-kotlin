@@ -100,8 +100,14 @@ class WalletImpl(
         return result.isSuccess
     }
 
+    /**
+     * Persists a VTXO record to this wallet's repository.
+     */
     override suspend fun saveVtxo(vtxo: Vtxo.Data) = repo.saveVtxo(vtxo)
 
+    /**
+     * Retrieves VTXOs belonging to this wallet.
+     */
     override suspend fun getVtxos(
         outpoints: Array<OutPoint>?,
         includeSpent: Boolean?,
@@ -111,6 +117,9 @@ class WalletImpl(
             includeSpent,
         )
 
+    /**
+     * Deletes all VTXO records for this wallet.
+     */
     override suspend fun deleteVtxos() = repo.deleteVtxos()
 
     /**
@@ -128,6 +137,9 @@ class WalletImpl(
         repo.saveContract(contract, state, serverInfo.network, metadata)
     }
 
+    /**
+     * Attempts to save a recycled contract for this wallet, ensuring contract ownership matching this wallet's ID.
+     */
     override suspend fun trySaveRecycledContract(
         contract: ArkContract,
         state: ContractState,
@@ -137,6 +149,9 @@ class WalletImpl(
         return repo.saveRecycledContract(contract, state, serverInfo.network, metadata)
     }
 
+    /**
+     * Retrieves a single [ArkContract] by scriptPubKey.
+     */
     override suspend fun getContract(scriptPubKey: String): Triple<ArkContract?, ContractState?, Map<String, String>?> =
         repo.getContract(scriptPubKey)
 
@@ -156,6 +171,9 @@ class WalletImpl(
         state,
     )
 
+    /**
+     * Retrieves raw [ContractEntity] instances stored for this wallet.
+     */
     override suspend fun getContractEntities(
         scripts: Array<String>?,
         contractTypes: Array<String>?,
@@ -167,15 +185,27 @@ class WalletImpl(
      */
     override suspend fun deleteContracts() = repo.deleteContracts(id)
 
+    /**
+     * Persists an intent record for this wallet.
+     */
     override suspend fun saveIntent(intent: ArkIntent) {
         require(intent.walletId == id) { "Wallet should own intent" }
         repo.saveIntent(intent)
     }
 
+    /**
+     * Retrieves all intents associated with this wallet.
+     */
     override suspend fun getIntents(): List<ArkIntent> = repo.getIntents(id)
 
+    /**
+     * Retrieves intents associated with this wallet filtered by lifecycle [states].
+     */
     override suspend fun getIntents(states: Array<IntentState>): List<ArkIntent> = repo.getIntents(id, states)
 
+    /**
+     * Deletes all intents associated with this wallet.
+     */
     override suspend fun deleteIntents() = repo.deleteIntents(id)
 
     /**

@@ -126,6 +126,9 @@ internal class WalletRepoImpl(
         metadata: Map<String, String>?,
     ) = contractRepo.save(contract, state, network, metadata)
 
+    /**
+     * Persists an [ArkContract] with a recycled descriptor/script by delegating to [contractRepo].
+     */
     override suspend fun saveRecycledContract(
         contract: ArkContract,
         state: ContractState,
@@ -181,6 +184,9 @@ internal class WalletRepoImpl(
             state,
         )
 
+    /**
+     * Retrieves raw [ContractEntity] rows for [walletId] by delegating to [contractRepo].
+     */
     override suspend fun getContractEntities(
         walletId: String,
         scripts: Array<String>?,
@@ -201,6 +207,9 @@ internal class WalletRepoImpl(
      */
     override suspend fun deleteContracts(walletId: String) = contractRepo.deleteAll(walletId)
 
+    /**
+     * Deletes all contracts across all wallets.
+     */
     override suspend fun deleteContracts() = contractRepo.deleteAll()
 
     override suspend fun saveIntent(intent: ArkIntent) = intentRepo.save(intent)

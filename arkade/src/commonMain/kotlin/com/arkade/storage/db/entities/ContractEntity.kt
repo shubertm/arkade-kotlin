@@ -41,6 +41,12 @@ data class ContractEntity(
     @TypeConverters(StringMapTypeConverter::class)
     var metadata: Map<String, String> = mapOf()
 
+    /**
+     * Checks whether this contract's script is non-recyclable (e.g. currently active, awaiting funds,
+     * or associated with an invoice source).
+     *
+     * @return `true` if the contract cannot be recycled, `false` otherwise.
+     */
     fun isNotRecyclable(): Boolean =
         this.state == ContractState.ACTIVE ||
             this.state == ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE ||

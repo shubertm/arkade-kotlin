@@ -21,6 +21,12 @@ interface ContractStorage {
      */
     suspend fun save(contract: ContractEntity)
 
+    /**
+     * Attempts to save a recycled [ContractEntity] atomically.
+     *
+     * @param contract The contract entity to save.
+     * @return `true` if saved successfully, `false` if existing script is not recyclable.
+     */
     suspend fun saveRecycled(contract: ContractEntity): Boolean
 
     /**
@@ -64,5 +70,8 @@ interface ContractStorage {
      */
     suspend fun deleteAll(walletId: String)
 
+    /**
+     * Deletes all stored [ContractEntity] rows across all wallets.
+     */
     suspend fun deleteAll()
 }

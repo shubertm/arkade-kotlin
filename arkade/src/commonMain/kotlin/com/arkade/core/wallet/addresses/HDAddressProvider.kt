@@ -71,6 +71,18 @@ class HDAddressProvider(
         return descriptor == expectedDescriptor
     }
 
+    /**
+     * Derives the next [ArkContract] for the specified [purpose], [state], and optional [inputContracts].
+     *
+     * For `BOARDING`, derives a new boarding contract with a fresh signing descriptor.
+     * For `SEND_TO_SELF`, attempts to recycle a signing descriptor from [inputContracts] if spendable.
+     * Otherwise, derives a fresh payment contract.
+     *
+     * @param purpose The contract purpose.
+     * @param state The target contract state.
+     * @param inputContracts Candidate input contracts for descriptor recycling.
+     * @return A [Triple] containing the derived contract, its lifecycle state, and optional metadata.
+     */
     override suspend fun getNextContract(
         purpose: ArkContract.Purpose,
         state: ContractState,
@@ -120,6 +132,9 @@ class HDAddressProvider(
         index: Int,
     ): String = accountDescriptor.replace("/*", "/$index")
 
+    /**
+     * Derives a send-to-self payment contract, recycling an existing descriptor from [inputContracts] when eligible.
+     */
     private suspend fun sendToSelfContract(inputContracts: List<ArkContract>?): Pair<ArkContract, ContractState> {
         val serverDescriptor = serverInfo.signerPubKey.taprootDescriptor()
         val unilateralExitDelay = serverInfo.unilateralExitDelay.inWholeSeconds.toBlockHeight()
@@ -157,6 +172,9 @@ class HDAddressProvider(
         }
     }
 
+    /**
+     * Attempts to find a recyclable user descriptor among [inputContracts].
+     */
     private suspend fun tryGetRecyclableDescriptor(
         inputContracts: List<ArkContract>?,
         network: Network,
@@ -186,6 +204,9 @@ class HDAddressProvider(
         return null
     }
 
+    /**
+     * Checks whether [script] belongs to any contract marked as non-recyclable in [storedContracts].
+     */
     private fun isNotRecyclable(
         script: String,
         storedContracts: List<ContractEntity>,

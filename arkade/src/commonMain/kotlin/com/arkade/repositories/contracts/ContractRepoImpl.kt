@@ -46,6 +46,15 @@ class ContractRepoImpl(
         storage.save(contractEntity)
     }
 
+    /**
+     * Converts [contract] to a [ContractEntity] and attempts to save it via [ContractStorage.saveRecycled].
+     *
+     * @param contract The contract to persist.
+     * @param state The lifecycle state to record.
+     * @param network The network used to derive scriptPubKey.
+     * @param metadata Optional metadata map.
+     * @return `true` if saved successfully, `false` otherwise.
+     */
     override suspend fun saveRecycled(
         contract: ArkContract,
         state: ContractState,
@@ -134,6 +143,9 @@ class ContractRepoImpl(
         }
     }
 
+    /**
+     * Fetches raw [ContractEntity] records for [walletId], filtered by optional scripts, types, and state.
+     */
     override suspend fun getAllEntities(
         walletId: String,
         scripts: Array<String>?,
@@ -148,5 +160,8 @@ class ContractRepoImpl(
      */
     override suspend fun deleteAll(walletId: String) = storage.deleteAll(walletId)
 
+    /**
+     * Deletes all [ContractEntity] rows across all wallets from storage.
+     */
     override suspend fun deleteAll() = storage.deleteAll()
 }
