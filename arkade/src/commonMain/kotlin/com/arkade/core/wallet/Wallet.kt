@@ -141,7 +141,7 @@ interface Wallet :
         contract: ArkContract,
         state: ContractState,
         metadata: Map<String, String>? = null,
-    )
+    ): ArkContract
 
     /**
      * Retrieves all [ArkContract] instances stored for this wallet, filtered by optional scripts, contract types, and state.

@@ -23,7 +23,7 @@ interface ContractManager {
         contract: ArkContract,
         state: ContractState,
         metadata: Map<String, String>? = null,
-    ): Boolean
+    ): Pair<ArkContract, Boolean>
 
     /**
      * Retrieves a contract, its lifecycle state, and its metadata by P2TR scriptPubKey.

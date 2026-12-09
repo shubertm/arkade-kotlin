@@ -85,33 +85,34 @@ class ContractServiceImpl(
         state: ContractState,
         metadata: Map<String, String>?,
     ) {
-        mutex.withLock {
-            Log.debug(LOG_TAG, "Importing contract for wallet ${wallet.id} with state $state")
+        val contract =
+            mutex.withLock {
+                Log.debug(LOG_TAG, "Importing contract for wallet ${wallet.id} with state $state")
 
-            val contractServerKey =
-                if (contract.serverDescriptor != null) {
-                    pubKeyFromTaprootDescriptor(contract.serverDescriptor)
-                        .toXOnlyPubKey()
-                        .value
+                val contractServerKey =
+                    if (contract.serverDescriptor != null) {
+                        pubKeyFromTaprootDescriptor(contract.serverDescriptor)
+                            .toXOnlyPubKey()
+                            .value
+                            .toHex()
+                    } else {
+                        null
+                    }
+
+                if (contractServerKey != null &&
+                    contractServerKey !=
+                    wallet.serverInfo.signerPubKey.value
                         .toHex()
-                } else {
-                    null
+                ) {
+                    Log.warning(
+                        LOG_TAG,
+                        "Cannot import contract for wallet ${wallet.id}: server key mismatch",
+                    )
+                    throw UnsupportedOperationException("Cannot import contract with different server key")
                 }
 
-            if (contractServerKey != null &&
-                contractServerKey !=
-                wallet.serverInfo.signerPubKey.value
-                    .toHex()
-            ) {
-                Log.warning(
-                    LOG_TAG,
-                    "Cannot import contract for wallet ${wallet.id}: server key mismatch",
-                )
-                throw UnsupportedOperationException("Cannot import contract with different server key")
+                wallet.saveContract(contract, state, metadata)
             }
-
-            wallet.saveContract(contract, state, metadata)
-        }
 
         val newContractActionEvent = NewContractActionEvent(contract)
         eventHandlers.safelyHandleEvent(newContractActionEvent)
@@ -151,7 +152,8 @@ class ContractServiceImpl(
 
                 val metadata = mergeContractMetadata(metadata, meta)
 
-                if (!wallet.trySaveRecycledContract(contract, newState, metadata)) {
+                val (savedContract, isSaved) = wallet.trySaveRecycledContract(contract, newState, metadata)
+                if (!isSaved) {
                     Log.warning(
                         LOG_TAG,
                         "Cannot persist existing contract: script is unrecyclable",
@@ -164,11 +166,11 @@ class ContractServiceImpl(
                         )
 
                     val metadata = mergeContractMetadata(metadata, meta)
-                    wallet.saveContract(contract, newState, metadata)
-                    return@withLock contract
+                    val savedContract = wallet.saveContract(contract, newState, metadata)
+                    return@withLock savedContract
                 }
 
-                contract
+                savedContract
             }
 
         val newContractActionEvent = NewContractActionEvent(contract)

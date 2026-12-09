@@ -407,7 +407,7 @@ class ContractServiceTest : com.arkade.Test() {
 
             service.import(contract, ContractState.ACTIVE)
 
-            assertFalse(hdWallet.trySaveRecycledContract(nextContract, newState, meta))
+            assertFalse(hdWallet.trySaveRecycledContract(nextContract, newState, meta).second)
 
             val inputContractScript = contract.getScriptPubKey(serverInfo.network)
             val importedContract = hdWallet.getContractEntities().single { it.scriptPubKey == inputContractScript }
