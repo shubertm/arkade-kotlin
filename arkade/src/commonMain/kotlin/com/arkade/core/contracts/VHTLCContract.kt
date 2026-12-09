@@ -188,17 +188,31 @@ class VHTLCContract(
 
     override fun copy(walletId: String): ArkContract {
         requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
-        return VHTLCContract(
-            walletId,
-            serverDescriptor,
-            senderDescriptor,
-            receiverDescriptor,
-            hash,
-            refundLockTime,
-            unilateralClaimDelay,
-            unilateralRefundDelay,
-            unilateralRefundWithoutReceiverDelay,
-        )
+        return if (preimage != null) {
+            VHTLCContract(
+                walletId,
+                serverDescriptor,
+                senderDescriptor,
+                receiverDescriptor,
+                ByteVector(preimage!!),
+                refundLockTime,
+                unilateralClaimDelay,
+                unilateralRefundDelay,
+                unilateralRefundWithoutReceiverDelay,
+            )
+        } else {
+            VHTLCContract(
+                walletId,
+                serverDescriptor,
+                senderDescriptor,
+                receiverDescriptor,
+                hash,
+                refundLockTime,
+                unilateralClaimDelay,
+                unilateralRefundDelay,
+                unilateralRefundWithoutReceiverDelay,
+            )
+        }
     }
 
     /**
