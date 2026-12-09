@@ -58,6 +58,16 @@ class ArkPaymentContract(
             assets = vtxo.assets,
         )
 
+    override fun copy(walletId: String): ArkContract {
+        requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
+        return ArkPaymentContract(
+            walletId,
+            serverDescriptor,
+            userDescriptor,
+            exitDelay,
+        )
+    }
+
     /** Returns the collaborative leaf and its control block as a spending path. */
     private fun collaborativePath(): ScriptSpendingPath {
         val scripts = getTapLeafScripts()

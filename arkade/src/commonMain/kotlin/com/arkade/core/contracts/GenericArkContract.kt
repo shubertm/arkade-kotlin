@@ -34,4 +34,14 @@ class GenericArkContract(
     override suspend fun toArkCoin(vtxo: Vtxo.Data): ArkCoin {
         TODO("Not yet implemented")
     }
+
+    override fun copy(walletId: String): ArkContract {
+        requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
+        return GenericArkContract(
+            walletId,
+            serverDescriptor,
+            tapLeafScripts,
+            additionalData,
+        )
+    }
 }

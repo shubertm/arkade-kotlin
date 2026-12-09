@@ -186,6 +186,21 @@ class VHTLCContract(
         throw UnsupportedOperationException("Cannot transform contract into coin")
     }
 
+    override fun copy(walletId: String): ArkContract {
+        requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
+        return VHTLCContract(
+            walletId,
+            serverDescriptor,
+            senderDescriptor,
+            receiverDescriptor,
+            hash,
+            refundLockTime,
+            unilateralClaimDelay,
+            unilateralRefundDelay,
+            unilateralRefundWithoutReceiverDelay,
+        )
+    }
+
     /**
      * Converts an unspent [vtxo] to a sender-signed [ArkCoin] using the cooperative refund path.
      *

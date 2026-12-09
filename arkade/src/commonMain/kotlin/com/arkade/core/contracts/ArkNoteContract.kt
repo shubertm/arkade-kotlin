@@ -58,6 +58,13 @@ class ArkNoteContract(
             vtxo.assets,
         )
 
+    override fun copy(walletId: String): ArkContract =
+        ArkNoteContract(
+            walletId,
+            amount,
+            preimage,
+        )
+
     /** Returns the note's hash-lock leaf and its control block as a spending path. */
     fun claimPath(): ScriptSpendingPath {
         val script = claimScript()
