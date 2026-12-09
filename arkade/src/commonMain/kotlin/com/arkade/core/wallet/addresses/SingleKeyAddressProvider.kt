@@ -63,9 +63,9 @@ class SingleKeyAddressProvider(
      * ordinary replacement path.
      *
      * @param purpose The contract purpose.
-     * @param state The target contract state.
+     * @param state The target contract state (ignored for [ArkContract.Purpose.SEND_TO_SELF], which always returns [ContractState.ACTIVE]).
      * @param inputContracts Candidate input contracts (ignored for single-key descriptor recycling).
-     * @return A [Triple] containing the derived contract, its lifecycle state, and optional metadata.
+     * @return A [Triple] containing the derived contract, the provider-selected [ContractState], and optional metadata.
      */
     override suspend fun getNextContract(
         purpose: ArkContract.Purpose,

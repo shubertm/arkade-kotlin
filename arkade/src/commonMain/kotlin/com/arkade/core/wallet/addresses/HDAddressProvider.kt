@@ -81,7 +81,7 @@ class HDAddressProvider(
      * If no eligible recyclable descriptor is found, derives a contract with a fresh signing descriptor by advancing the HD index.
      *
      * @param purpose The contract purpose.
-     * @param state The target contract state.
+     * @param state The target contract state (ignored for [ArkContract.Purpose.SEND_TO_SELF], which returns [ContractState.INACTIVE] when recycling an eligible descriptor or [ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE] when allocating a new descriptor index).
      * @param inputContracts Candidate input contracts for descriptor recycling.
      * @return A [Triple] containing the derived contract, the provider-selected [ContractState], and optional metadata.
      */
