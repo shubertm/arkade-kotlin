@@ -87,6 +87,18 @@ class HashLockedArkPaymentContract(
         )
     }
 
+    override fun copy(walletId: String): ArkContract {
+        requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
+        return HashLockedArkPaymentContract(
+            walletId,
+            serverDescriptor,
+            userDescriptor,
+            exitDelay,
+            preimage,
+            hashLockType,
+        )
+    }
+
     /** Returns the unilateral leaf and its control block as a spending path. */
     fun unilateralPath(): ScriptSpendingPath {
         val scripts = getTapLeafScripts()
