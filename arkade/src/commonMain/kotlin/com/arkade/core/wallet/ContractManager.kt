@@ -36,9 +36,12 @@ interface ContractManager {
     /**
      * Retrieves raw [ContractEntity] records filtered by optional scripts, contract types, and state.
      *
-     * @param scripts Optional filter for scriptPubKeys.
-     * @param contractTypes Optional filter for contract type identifiers.
-     * @param state Optional filter for lifecycle state.
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction
+     * (matching rows with either a script in [scripts] OR a type in [contractTypes]), rather than an intersection.
+     *
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
      * @return A list of matching [ContractEntity] instances.
      */
     suspend fun getContractEntities(

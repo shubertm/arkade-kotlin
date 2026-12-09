@@ -53,7 +53,13 @@ interface ContractStorage {
     /**
      * Retrieves all stored [ContractEntity] rows for the given wallet.
      *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction
+     * (matching rows with either a script in [scripts] OR a contract type in [contractTypes]), rather than an intersection.
+     *
      * @param walletId the identifier of the wallet whose contracts should be retrieved.
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
      * @return a list of persisted contract entities for [walletId], or an empty list if none exist.
      */
     suspend fun getAll(

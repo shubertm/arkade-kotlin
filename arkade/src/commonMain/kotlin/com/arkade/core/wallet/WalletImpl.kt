@@ -156,7 +156,9 @@ class WalletImpl(
         repo.getContract(scriptPubKey)
 
     /**
-     * Retrieves all contracts stored for this wallet.
+     * Retrieves all contracts stored for this wallet, filtered by optional scripts, contract types, and state.
+     *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction.
      *
      * @return a list of [ArkContract] instances associated with this wallet's [id].
      */
@@ -173,6 +175,8 @@ class WalletImpl(
 
     /**
      * Retrieves raw [ContractEntity] instances stored for this wallet.
+     *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction.
      */
     override suspend fun getContractEntities(
         scripts: Array<String>?,

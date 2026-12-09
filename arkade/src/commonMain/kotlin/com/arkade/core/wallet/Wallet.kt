@@ -144,9 +144,15 @@ interface Wallet :
     )
 
     /**
-     * Retrieves all [ArkContract] instances stored for this wallet.
+     * Retrieves all [ArkContract] instances stored for this wallet, filtered by optional scripts, contract types, and state.
      *
-     * @return a list of all contracts associated with this wallet's identifier.
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction
+     * (matching contracts with either a script in [scripts] OR a contract type in [contractTypes]), rather than an intersection.
+     *
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
+     * @return a list of all contracts associated with this wallet's identifier matching the filters.
      */
     suspend fun getContracts(
         scripts: Array<String>? = null,
