@@ -75,13 +75,15 @@ class HDAddressProvider(
      * Derives the next [ArkContract] for the specified [purpose], [state], and optional [inputContracts].
      *
      * For [ArkContract.Purpose.BOARDING], derives a new boarding contract using a fresh signing descriptor by advancing the HD index.
-     * For [ArkContract.Purpose.SEND_TO_SELF], attempts to recycle an existing signing descriptor from [inputContracts] if spendable and recyclable;
-     * otherwise, derives a contract with a fresh signing descriptor by advancing the HD index.
+     * For [ArkContract.Purpose.SEND_TO_SELF], attempts to recycle an existing signing descriptor from [inputContracts] by evaluating descriptor
+     * ownership ([isOurDescriptor]) and scriptPubKey recyclability in storage ([isNotRecyclable]); it does not check whether inputs have spendable funds.
+     * An owned input contract absent from storage (or in an inactive state) can be selected, while a stored ACTIVE or AWAITING_FUNDS contract is rejected.
+     * If no eligible recyclable descriptor is found, derives a contract with a fresh signing descriptor by advancing the HD index.
      *
      * @param purpose The contract purpose.
      * @param state The target contract state.
      * @param inputContracts Candidate input contracts for descriptor recycling.
-     * @return A [Triple] containing the derived contract, its lifecycle state, and optional metadata.
+     * @return A [Triple] containing the derived contract, the provider-selected [ContractState], and optional metadata.
      */
     override suspend fun getNextContract(
         purpose: ArkContract.Purpose,
@@ -173,7 +175,10 @@ class HDAddressProvider(
     }
 
     /**
-     * Attempts to find a recyclable user descriptor among [inputContracts].
+     * Attempts to find an eligible recyclable user descriptor among [inputContracts].
+     *
+     * Descriptor recycling checks descriptor ownership ([isOurDescriptor]) and scriptPubKey recyclability in storage ([isNotRecyclable]),
+     * without checking for spendable funds.
      */
     private suspend fun tryGetRecyclableDescriptor(
         inputContracts: List<ArkContract>?,

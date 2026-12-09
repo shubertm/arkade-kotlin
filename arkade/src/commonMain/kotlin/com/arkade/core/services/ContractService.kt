@@ -35,6 +35,9 @@ interface ContractService {
      * Derives a contract for the specified [purpose] and requested lifecycle [state], considering a list of [inputContracts]
      * for descriptor recycling.
      *
+     * Descriptor recycling eligibility is based on descriptor ownership and stored contract recyclability (rejecting scripts
+     * that are currently ACTIVE, AWAITING_FUNDS_BEFORE_DEACTIVATE, or invoice-sourced in storage), without evaluating spendable funds.
+     * An owned input contract absent from storage (or in an inactive state) can be selected, while a stored ACTIVE contract is rejected.
      * If saving a recycled contract fails because the script is unrecyclable, derivation falls back to deriving without
      * [inputContracts]. For HD wallets, this advances to a fresh signing descriptor index; for single-key wallets, it uses
      * the fixed account descriptor saved via the ordinary replacement path.
