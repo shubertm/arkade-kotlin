@@ -132,13 +132,7 @@ class WalletImpl(
         contract: ArkContract,
         state: ContractState,
         metadata: Map<String, String>?,
-    ) {
-        if (contract.walletId != id) {
-            repo.saveContract(contract.copy(id), state, serverInfo.network, metadata)
-        } else {
-            repo.saveContract(contract, state, serverInfo.network, metadata)
-        }
-    }
+    ) = repo.saveContract(contract.copy(id), state, serverInfo.network, metadata)
 
     /**
      * Attempts to save a recycled contract for this wallet, ensuring contract ownership matching this wallet's ID.
@@ -147,12 +141,7 @@ class WalletImpl(
         contract: ArkContract,
         state: ContractState,
         metadata: Map<String, String>?,
-    ): Boolean =
-        if (contract.walletId != id) {
-            repo.saveRecycledContract(contract.copy(id), state, serverInfo.network, metadata)
-        } else {
-            repo.saveRecycledContract(contract, state, serverInfo.network, metadata)
-        }
+    ): Boolean = repo.saveRecycledContract(contract.copy(id), state, serverInfo.network, metadata)
 
     /**
      * Retrieves a single [ArkContract] by scriptPubKey.
