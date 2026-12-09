@@ -35,6 +35,9 @@ class ArkContractParserImpl {
                 ),
                 GenericArkContractParser(ArkPaymentContract.TYPE, ArkPaymentContract::parse),
                 GenericArkContractParser(VHTLCContract.TYPE, VHTLCContract::parse),
+                GenericArkContractParser(ArkDelegateContract.TYPE, ArkDelegateContract::parse),
+                GenericArkContractParser(ArkNoteContract.TYPE, ArkNoteContract::parse),
+                GenericArkContractParser(UnknownArkContract.TYPE, UnknownArkContract::parse),
             )
         registerDefaultParsers(defaultParsers)
     }
