@@ -74,9 +74,9 @@ class HDAddressProvider(
     /**
      * Derives the next [ArkContract] for the specified [purpose], [state], and optional [inputContracts].
      *
-     * For `BOARDING`, derives a new boarding contract with a fresh signing descriptor.
-     * For `SEND_TO_SELF`, attempts to recycle a signing descriptor from [inputContracts] if spendable.
-     * Otherwise, derives a fresh payment contract.
+     * For [ArkContract.Purpose.BOARDING], derives a new boarding contract using a fresh signing descriptor by advancing the HD index.
+     * For [ArkContract.Purpose.SEND_TO_SELF], attempts to recycle an existing signing descriptor from [inputContracts] if spendable and recyclable;
+     * otherwise, derives a contract with a fresh signing descriptor by advancing the HD index.
      *
      * @param purpose The contract purpose.
      * @param state The target contract state.

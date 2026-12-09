@@ -118,8 +118,9 @@ class ContractServiceImpl(
     /**
      * Internal helper to derive a contract under lock, handle script recycling fallbacks, and dispatch action events.
      *
-     * If saving a recycled descriptor contract fails because the script is unrecyclable, it falls back to
-     * deriving a fresh contract using the next available descriptor.
+     * If saving a recycled contract fails because the script is unrecyclable, derivation falls back to calling
+     * [Wallet.getNextContract] without [inputContracts]. For HD wallets, this advances to a fresh signing descriptor index;
+     * for single-key wallets, it uses the fixed account descriptor and saves the contract through the ordinary replacement path.
      */
     private suspend fun deriveContract(
         purpose: ArkContract.Purpose,

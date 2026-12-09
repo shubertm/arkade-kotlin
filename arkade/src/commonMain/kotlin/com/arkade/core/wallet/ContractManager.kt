@@ -11,8 +11,8 @@ interface ContractManager {
     /**
      * Attempts to save a contract whose descriptor/script is being recycled.
      *
-     * Returns `true` if the contract was saved successfully, or `false` if the script is not recyclable
-     * (e.g. if an existing contract with the same script cannot be safely overwritten).
+     * Returns `true` if the contract was saved successfully, or `false` if the script is unrecyclable
+     * (e.g. if an existing ACTIVE contract with the same script cannot be safely overwritten).
      *
      * @param contract The contract to persist.
      * @param state The lifecycle [ContractState] to record.

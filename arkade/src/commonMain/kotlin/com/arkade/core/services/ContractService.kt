@@ -13,6 +13,9 @@ interface ContractService {
     /**
      * Derives a new contract for the specified [purpose] and lifecycle [state].
      *
+     * For HD wallets, this derives a contract with a fresh signing descriptor by advancing the descriptor index.
+     * For single-key wallets, this derives a contract using the fixed account descriptor.
+     *
      * @param purpose The purpose of the derived contract (e.g., BOARDING, SEND_TO_SELF, etc.).
      * @param state The initial [ContractState] to associate with the derived contract; defaults to [ContractState.ACTIVE].
      * @param metadata Optional key-value metadata to store alongside the contract.
@@ -27,6 +30,10 @@ interface ContractService {
     /**
      * Derives a contract for the specified [purpose] and lifecycle [state], considering a list of [inputContracts]
      * for descriptor recycling.
+     *
+     * If saving a recycled contract fails because the script is unrecyclable, derivation falls back to deriving without
+     * [inputContracts]. For HD wallets, this advances to a fresh signing descriptor index; for single-key wallets, it uses
+     * the fixed account descriptor saved via the ordinary replacement path.
      *
      * @param purpose The purpose of the derived contract.
      * @param inputContracts A list of input contracts whose descriptors may be recycled for send-to-self purposes.
