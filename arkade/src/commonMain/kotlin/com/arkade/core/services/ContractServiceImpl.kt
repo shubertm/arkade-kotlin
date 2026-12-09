@@ -32,10 +32,14 @@ class ContractServiceImpl(
     private val mutex = Mutex()
 
     /**
-     * Derives a contract for the specified [purpose] and lifecycle [state].
+     * Derives a contract for the specified [purpose] and requested lifecycle [state].
+     *
+     * **Note:** For [ArkContract.Purpose.SEND_TO_SELF], the address provider ignores the requested [state]. Single-key providers
+     * return [ContractState.ACTIVE], and HD providers return [ContractState.INACTIVE] or [ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE].
+     * The service passes the provider-returned state to persistence.
      *
      * @param purpose The purpose of the derived contract.
-     * @param state The initial [ContractState] to associate with the contract.
+     * @param state The requested initial [ContractState] (ignored for [ArkContract.Purpose.SEND_TO_SELF]).
      * @param metadata Optional metadata to store alongside the contract.
      * @return The derived [ArkContract].
      */
@@ -46,11 +50,15 @@ class ContractServiceImpl(
     ): ArkContract = deriveContract(purpose, state, metadata = metadata)
 
     /**
-     * Derives a contract for the specified [purpose] and lifecycle [state], considering [inputContracts] for descriptor recycling.
+     * Derives a contract for the specified [purpose] and requested lifecycle [state], considering [inputContracts] for descriptor recycling.
+     *
+     * **Note:** For [ArkContract.Purpose.SEND_TO_SELF], the address provider ignores the requested [state]. Single-key providers
+     * return [ContractState.ACTIVE], and HD providers return [ContractState.INACTIVE] or [ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE].
+     * The service passes the provider-returned state to persistence.
      *
      * @param purpose The purpose of the derived contract.
      * @param inputContracts Input contracts candidate for descriptor recycling.
-     * @param state The initial [ContractState] to associate with the contract.
+     * @param state The requested initial [ContractState] (ignored for [ArkContract.Purpose.SEND_TO_SELF]).
      * @param metadata Optional metadata to store alongside the contract.
      * @return The derived [ArkContract].
      */
@@ -117,6 +125,10 @@ class ContractServiceImpl(
 
     /**
      * Internal helper to derive a contract under lock, handle script recycling fallbacks, and dispatch action events.
+     *
+     * Calls [Wallet.getNextContract] to derive a contract. **Note** that for [ArkContract.Purpose.SEND_TO_SELF], the provider ignores
+     * the requested [state] parameter (single-key returns [ContractState.ACTIVE], HD returns [ContractState.INACTIVE] or
+     * [ContractState.AWAITING_FUNDS_BEFORE_DEACTIVATE]), and the service passes this provider-returned state to persistence.
      *
      * If saving a recycled contract fails because the script is unrecyclable, derivation falls back to calling
      * [Wallet.getNextContract] without [inputContracts]. For HD wallets, this advances to a fresh signing descriptor index;
