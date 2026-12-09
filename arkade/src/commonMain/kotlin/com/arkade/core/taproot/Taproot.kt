@@ -58,7 +58,7 @@ fun pubKeyFromTaprootDescriptor(descriptor: String): String {
     if (descriptorInput.isHex()) {
         return descriptorInput.toXOnlyPubKey().value.toHex()
     }
-    return pubKeyFromSingleKeyTaprootDescriptor(descriptor)
+    return pubKeyFromHDTaprootDescriptor(descriptor)
 }
 
 /**
@@ -69,15 +69,19 @@ fun pubKeyFromTaprootDescriptor(descriptor: String): String {
 fun XonlyPublicKey.taprootDescriptor(): String = "tr(${this.value.toHex()})"
 
 /**
- * Extracts and derives the x-only public key from a single-key or HD account Taproot descriptor.
+ * Extracts and derives the x-only public key from an HD account Taproot descriptor.
  *
- * For HD descriptors of the form `tr([<fingerprint>/...]<extendedPubKey>/<path>)`, decodes the extended
- * public key, derives the child public key along `<path>`, and returns its x-only public key as a hex string.
+ * Accepts only HD descriptors of the form `tr([<fingerprint>/...]<extendedPubKey>/<path>)`. It decodes
+ * the extended public key, derives the child public key along `<path>`, and returns its x-only public key
+ * as a hex string.
  *
- * @param descriptor The Taproot descriptor string.
- * @return The hex-encoded x-only public key derived from the descriptor.
+ * Single-key descriptors (such as `tr(<xOnlyPubKeyHex>)`) are not supported directly by this function;
+ * callers handling arbitrary or single-key descriptors should use [pubKeyFromTaprootDescriptor] instead.
+ *
+ * @param descriptor An HD Taproot descriptor string (e.g. `tr([<fingerprint>/86'/0'/0']<extendedPubKey>/0/0)`).
+ * @return The hex-encoded x-only public key derived from the HD descriptor.
  */
-fun pubKeyFromSingleKeyTaprootDescriptor(descriptor: String): String {
+fun pubKeyFromHDTaprootDescriptor(descriptor: String): String {
     val accountPubKeyStr = descriptor.substringAfter("]").substringBefore("/")
     val (_, accountPubKey) = DeterministicWallet.ExtendedPublicKey.decode(accountPubKeyStr)
     val keyPath = descriptor.substringAfter("]").substringAfter("/").substringBefore(")")
