@@ -55,6 +55,18 @@ class SingleKeyAddressProvider(
      */
     override suspend fun getNextSigningDescriptor(): String = accountDescriptor
 
+    /**
+     * Derives the next [ArkContract] for single-key wallets based on [purpose].
+     *
+     * Single-key wallets always use the fixed account descriptor (`accountDescriptor`) without descriptor index advancement.
+     * Derivation without [inputContracts] returns a contract with the same fixed account descriptor to be saved via the
+     * ordinary replacement path.
+     *
+     * @param purpose The contract purpose.
+     * @param state The target contract state (ignored for [ArkContract.Purpose.SEND_TO_SELF], which always returns [ContractState.ACTIVE]).
+     * @param inputContracts Candidate input contracts (ignored for single-key descriptor recycling).
+     * @return A [Triple] containing the derived contract, the provider-selected [ContractState], and optional metadata.
+     */
     override suspend fun getNextContract(
         purpose: ArkContract.Purpose,
         state: ContractState,

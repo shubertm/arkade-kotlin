@@ -33,6 +33,15 @@ interface ContractRepo {
         metadata: Map<String, String>?,
     )
 
+    /**
+     * Persists an [ArkContract] with a recycled descriptor/script, ensuring atomic replacement rules.
+     *
+     * @param contract The contract to persist.
+     * @param state The target [ContractState].
+     * @param network The Bitcoin network used to derive scriptPubKey.
+     * @param metadata Optional metadata map.
+     * @return `true` if the recycled contract was successfully saved, `false` otherwise.
+     */
     suspend fun saveRecycled(
         contract: ArkContract,
         state: ContractState,
@@ -52,7 +61,13 @@ interface ContractRepo {
     /**
      * Retrieves all persisted [ArkContract] instances belonging to the specified wallets.
      *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction
+     * (matching contracts with either a script in [scripts] OR a contract type in [contractTypes]), rather than an intersection.
+     *
      * @param walletIds the identifiers of the wallets whose contracts should be retrieved.
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
      * @return a list of all stored contracts for the given wallet, or throws if none are found.
      * @throws IllegalArgumentException if the database contains no contracts for [walletIds].
      */
@@ -66,7 +81,13 @@ interface ContractRepo {
     /**
      * Retrieves all persisted [ArkContract] instances belonging to the specified wallet.
      *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction
+     * (matching contracts with either a script in [scripts] OR a contract type in [contractTypes]), rather than an intersection.
+     *
      * @param walletId the identifier of the wallet whose contracts should be retrieved.
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
      * @return a list of all stored contracts for the given wallet, or throws if none are found.
      * @throws IllegalArgumentException if the database contains no contracts for [walletId].
      */
@@ -77,6 +98,17 @@ interface ContractRepo {
         state: ContractState? = null,
     ): List<ArkContract>
 
+    /**
+     * Retrieves raw [ContractEntity] rows for [walletId], filtered by optional scripts, contract types, and state.
+     *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction.
+     *
+     * @param walletId The wallet identifier.
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
+     * @return List of matching [ContractEntity] instances.
+     */
     suspend fun getAllEntities(
         walletId: String,
         scripts: Array<String>? = null,
@@ -91,5 +123,8 @@ interface ContractRepo {
      */
     suspend fun deleteAll(walletId: String)
 
+    /**
+     * Deletes all persisted [ArkContract] instances across all wallets.
+     */
     suspend fun deleteAll()
 }

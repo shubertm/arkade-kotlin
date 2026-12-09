@@ -107,13 +107,28 @@ interface Wallet :
         }
     }
 
+    /**
+     * Persists a VTXO record to this wallet's repository.
+     *
+     * @param vtxo The VTXO data record to save.
+     */
     suspend fun saveVtxo(vtxo: Vtxo.Data)
 
+    /**
+     * Retrieves VTXOs belonging to this wallet, filtered by outpoints and spent status.
+     *
+     * @param outpoints Optional filter for outpoints.
+     * @param includeSpent Whether to include spent VTXOs.
+     * @return List of matching VTXO data records.
+     */
     suspend fun getVtxos(
         outpoints: Array<OutPoint>? = null,
         includeSpent: Boolean? = null,
     ): List<Vtxo.Data>
 
+    /**
+     * Deletes all VTXOs stored for this wallet.
+     */
     suspend fun deleteVtxos()
 
     /**
@@ -129,9 +144,15 @@ interface Wallet :
     )
 
     /**
-     * Retrieves all [ArkContract] instances stored for this wallet.
+     * Retrieves all [ArkContract] instances stored for this wallet, filtered by optional scripts, contract types, and state.
      *
-     * @return a list of all contracts associated with this wallet's identifier.
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction
+     * (matching contracts with either a script in [scripts] OR a contract type in [contractTypes]), rather than an intersection.
+     *
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
+     * @return a list of all contracts associated with this wallet's identifier matching the filters.
      */
     suspend fun getContracts(
         scripts: Array<String>? = null,
@@ -144,12 +165,31 @@ interface Wallet :
      */
     suspend fun deleteContracts()
 
+    /**
+     * Persists an intent record for this wallet.
+     *
+     * @param intent The intent to save.
+     */
     suspend fun saveIntent(intent: ArkIntent)
 
+    /**
+     * Retrieves all intents associated with this wallet.
+     *
+     * @return A list of stored intents.
+     */
     suspend fun getIntents(): List<ArkIntent>
 
+    /**
+     * Retrieves intents associated with this wallet filtered by lifecycle [states].
+     *
+     * @param states Filter array of intent states.
+     * @return A list of matching intents.
+     */
     suspend fun getIntents(states: Array<IntentState>): List<ArkIntent>
 
+    /**
+     * Deletes all intents associated with this wallet.
+     */
     suspend fun deleteIntents()
 
     enum class Type {

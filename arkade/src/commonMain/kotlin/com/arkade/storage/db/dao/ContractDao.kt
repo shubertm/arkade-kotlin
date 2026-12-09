@@ -26,6 +26,12 @@ interface ContractDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(contract: ContractEntity)
 
+    /**
+     * Saves a recycled [ContractEntity] in a Room transaction if the existing contract (if any) is recyclable.
+     *
+     * @param contract The contract entity to save.
+     * @return `true` if saved successfully, `false` if the existing contract is not recyclable.
+     */
     @Transaction
     suspend fun saveRecycled(contract: ContractEntity): Boolean {
         val existingEntity = get(contract.scriptPubKey)
@@ -72,7 +78,14 @@ interface ContractDao {
     /**
      * Returns all [ContractEntity] rows in the `contracts` table belonging to [walletId].
      *
+     * **Note:** When both [scripts] and [contractTypes] are non-empty, filters combine as an **OR** disjunction
+     * (`scriptPubKey IN (:scripts) OR type IN (:contractTypes)`), rather than an intersection.
+     *
      * @param walletId the wallet identifier to filter by.
+     * @param scripts the array of scriptPubKeys to filter by (combined via OR with [contractTypes]).
+     * @param contractTypes the array of contract type identifiers to filter by (combined via OR with [scripts]).
+     * @param withScriptsOrTypes `true` if either [scripts] or [contractTypes] is non-empty.
+     * @param state optional lifecycle state filter (combined via AND).
      * @return a list of [ContractEntity] instances for the given wallet, or an empty list.
      */
     @Query(
@@ -106,6 +119,9 @@ interface ContractDao {
     @Query("DELETE FROM contracts WHERE walletId = :walletId")
     suspend fun deleteAll(walletId: String)
 
+    /**
+     * Deletes all rows from the `contracts` table across all wallets.
+     */
     @Query("DELETE FROM contracts")
     suspend fun deleteAll()
 }

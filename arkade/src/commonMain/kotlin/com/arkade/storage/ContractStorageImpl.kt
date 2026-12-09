@@ -29,6 +29,9 @@ class ContractStorageImpl(
             contractDao.save(contract)
         }
 
+    /**
+     * Saves a recycled [ContractEntity] under a [Mutex] lock.
+     */
     override suspend fun saveRecycled(contract: ContractEntity): Boolean =
         mutex.withLock {
             contractDao.saveRecycled(contract)
@@ -68,8 +71,14 @@ class ContractStorageImpl(
             )
         }
 
+    /**
+     * Deletes all stored [ContractEntity] rows for the given wallet from storage.
+     */
     override suspend fun deleteAll(walletId: String) = contractDao.deleteAll(walletId)
 
+    /**
+     * Deletes all stored [ContractEntity] rows across all wallets from storage.
+     */
     override suspend fun deleteAll() = contractDao.deleteAll()
 
     companion object {
