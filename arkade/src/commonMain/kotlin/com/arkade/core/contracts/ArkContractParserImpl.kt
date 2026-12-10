@@ -1,6 +1,8 @@
 package com.arkade.core.contracts
 
 import com.arkade.core.contracts.ArkContractParser.Companion.getAdditionalData
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Registry and dispatcher for [ArkContractParser] implementations.
@@ -19,13 +21,25 @@ import com.arkade.core.contracts.ArkContractParser.Companion.getAdditionalData
  * ```
  */
 class ArkContractParserImpl {
-    private val parsers = mutableListOf<ArkContractParser>()
+    private val parsers = mutableMapOf<String, ArkContractParser>()
+    private val mutex = Mutex()
 
     init {
         // Register custom contract parsers here
-        registerParser(
-            GenericArkContractParser(ArkBoardingContract.TYPE, ArkBoardingContract::parse),
-        )
+        val defaultParsers =
+            listOf(
+                GenericArkContractParser(ArkBoardingContract.TYPE, ArkBoardingContract::parse),
+                GenericArkContractParser(
+                    HashLockedArkPaymentContract.TYPE,
+                    HashLockedArkPaymentContract::parse,
+                ),
+                GenericArkContractParser(ArkPaymentContract.TYPE, ArkPaymentContract::parse),
+                GenericArkContractParser(VHTLCContract.TYPE, VHTLCContract::parse),
+                GenericArkContractParser(ArkDelegateContract.TYPE, ArkDelegateContract::parse),
+                GenericArkContractParser(ArkNoteContract.TYPE, ArkNoteContract::parse),
+                GenericArkContractParser(UnknownArkContract.TYPE, UnknownArkContract::parse),
+            )
+        registerDefaultParsers(defaultParsers)
     }
 
     /**
@@ -36,15 +50,16 @@ class ArkContractParserImpl {
      * @return the [ArkContract] produced by the matching parser.
      * @throws IllegalArgumentException if no parser is registered for [type].
      */
-    fun parse(
-        contractData: Map<String, String>,
-        type: String,
+    suspend fun parse(
         walletId: String,
+        type: String,
+        contractData: Map<String, String>,
     ): ArkContract {
         val parser =
-            parsers.find { it.type == type }
-                ?: throw IllegalArgumentException("Unknown contract type: $type")
-        return parser.parse(contractData, walletId)
+            mutex.withLock {
+                parsers[type] ?: throw IllegalArgumentException("Unknown contract type: $type")
+            }
+        return parser.parse(walletId, contractData)
     }
 
     /**
@@ -58,9 +73,9 @@ class ArkContractParserImpl {
      * @throws IllegalArgumentException if the string does not start with `arkcontract=`,
      *   the `arkcontract` type key is missing, or no parser is registered for the type.
      */
-    fun parse(
-        contract: String,
+    suspend fun parse(
         walletId: String,
+        contract: String,
     ): ArkContract {
         require(contract.startsWith(ARK_CONTRACT)) {
             "Invalid contract format: $contract. Must start with '$ARK_CONTRACT'"
@@ -68,7 +83,7 @@ class ArkContractParserImpl {
         val data = getAdditionalData(contract)
         val type = data[ARK_CONTRACT]
         requireNotNull(type) { "Contract type not found in additional data" }
-        return parse(data, type, walletId)
+        return parse(walletId, type, data)
     }
 
     /**
@@ -79,8 +94,16 @@ class ArkContractParserImpl {
      *
      * @param parser the parser to add to the registry.
      */
-    fun registerParser(parser: ArkContractParser) {
-        parsers.add(parser)
+    suspend fun registerParser(parser: ArkContractParser) {
+        mutex.withLock {
+            parsers[parser.type] = parser
+        }
+    }
+
+    private fun registerDefaultParsers(parsers: List<ArkContractParser>) {
+        parsers.forEach {
+            this.parsers[it.type] = it
+        }
     }
 
     companion object {

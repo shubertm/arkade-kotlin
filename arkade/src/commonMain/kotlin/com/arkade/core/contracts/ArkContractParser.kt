@@ -25,8 +25,8 @@ interface ArkContractParser {
      * @throws IllegalArgumentException if required keys are missing or data is invalid.
      */
     fun parse(
-        data: Map<String, String>,
         walletId: String,
+        data: Map<String, String>,
     ): ArkContract
 
     companion object {

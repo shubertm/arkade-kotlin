@@ -1,6 +1,5 @@
 package com.arkade.core.wallet
 
-import androidx.room.RoomDatabase
 import com.arkade.core.ArkServerInfo
 import com.arkade.core.assets.Asset
 import com.arkade.core.bitcoin.Address
@@ -40,12 +39,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 
 expect abstract class WalletTest() : com.arkade.Test {
-    val dbBuilder: RoomDatabase.Builder<Database>
-
     @Test
     abstract fun should_create_wallet_successfully()
 
@@ -60,6 +58,9 @@ expect abstract class WalletTest() : com.arkade.Test {
 
     @Test
     abstract fun should_store_and_retrieve_valid_ark_intents_successfully()
+
+    @Test
+    abstract fun should_not_load_wallet_on_a_different_network()
 }
 
 fun getArkServerInfo(): ArkServerInfo =
@@ -74,7 +75,7 @@ fun getArkServerInfo(): ArkServerInfo =
                 witnessProgram = "15048e41633084bfcae91d03b3c2bb7f6ac78440".hexToByteArray(),
             ),
         checkpointTapScript = "03a80040b27520dfcaec558c7e78cf3e38b898ba8a43cfb5727266bae32c5c5b3aeb32c558aa0bac",
-        network = Network.SIGNET,
+        network = Network.REGTEST,
         sessionDuration = 1.minutes,
         unilateralExitDelay = 2.days,
         boardingExitDelay = 180.days,
@@ -122,7 +123,7 @@ class SingleKeyWalletTest : WalletTest() {
 
             wallet.save()
 
-            val loadedWallet = assertNotNull(Wallet.loadById(wallet.id, dbBuilder))
+            val loadedWallet = assertNotNull(Wallet.loadById(wallet.id, serverInfo, dbBuilder))
 
             assertEquals(wallet.id, loadedWallet.id)
             assertEquals(wallet.secret, loadedWallet.secret)
@@ -132,7 +133,7 @@ class SingleKeyWalletTest : WalletTest() {
 
             loadedWallet.delete()
 
-            assertEquals(null, Wallet.loadById(wallet.id, dbBuilder))
+            assertEquals(null, Wallet.loadById(wallet.id, serverInfo, dbBuilder))
         }
     }
 
@@ -156,7 +157,7 @@ class SingleKeyWalletTest : WalletTest() {
 
             val repo: WalletRepo = ArkadeDI.arkadeKoin.get { parametersOf(dbBuilder) }
 
-            val loadedWallets = repo.loadWallets().filter { w -> w.type == Wallet.Type.SINGLE_KEY }
+            val loadedWallets = repo.loadWallets(serverInfo).filter { w -> w.type == Wallet.Type.SINGLE_KEY }
 
             assertEquals(wallets.size, loadedWallets.size)
 
@@ -212,7 +213,7 @@ class SingleKeyWalletTest : WalletTest() {
 
             contractsJson.forEachIndexed { index, contractJson ->
                 val (contract, state) = contractFromJson(contractJson, wallet.id)
-                wallet.saveContract(contract, state, Network.TESTNET)
+                wallet.saveContract(contract, state)
                 val contracts = wallet.getContracts()
                 assertEquals(index + 1, contracts.size)
 
@@ -243,6 +244,27 @@ class SingleKeyWalletTest : WalletTest() {
                 assertEquals(index + 1, intents.size)
                 assertEquals(intent, intents[index])
             }
+        }
+    }
+
+    @Test
+    override fun should_not_load_wallet_on_a_different_network() {
+        runTest {
+            val nsec = "nsec1wr49duqpjavggh78ewu9zlcuvw5huh6x5kqweqwnmjgw78kqqt6qsk0w9k"
+            val wallet =
+                Wallet.create(
+                    nsec,
+                    serverInfo = serverInfo,
+                    dbBuilder = dbBuilder,
+                )
+            assertEquals(nsec, wallet.secret)
+            assertEquals(Wallet.Type.SINGLE_KEY, wallet.type)
+
+            wallet.save()
+
+            val newServerInfo = getArkServerInfo().copy(network = Network.TESTNET)
+
+            assertNull(Wallet.loadById(wallet.id, newServerInfo, dbBuilder))
         }
     }
 
@@ -291,7 +313,7 @@ class SingleKeyWalletTest : WalletTest() {
             val intentsJson =
                 assertNotNull(invalidIntentsJsonArray, "Missing valid test contracts")
 
-            intentsJson.forEachIndexed { index, intentJson ->
+            intentsJson.forEach { intentJson ->
                 val exception =
                     assertFailsWith<IllegalArgumentException> {
                         intentFromJson(intentJson, "test-wallet")
@@ -333,7 +355,7 @@ class HDWalletTest : WalletTest() {
 
             wallet.save()
 
-            val loadedWallet = assertNotNull(Wallet.loadById(wallet.id, dbBuilder))
+            val loadedWallet = assertNotNull(Wallet.loadById(wallet.id, serverInfo, dbBuilder))
 
             assertEquals(wallet.id, loadedWallet.id)
             assertEquals(wallet.secret, loadedWallet.secret)
@@ -344,7 +366,7 @@ class HDWalletTest : WalletTest() {
 
             val (_, fingerprint) = masterKeyFromSecret(secret)
 
-            val loadedWallet2 = assertNotNull(Wallet.loadByFingerprint(fingerprint, dbBuilder))
+            val loadedWallet2 = assertNotNull(Wallet.loadByFingerprint(fingerprint, serverInfo, dbBuilder))
             assertEquals(fingerprint, loadedWallet2.fingerprint())
             assertEquals(wallet.id, loadedWallet2.id)
             assertEquals(wallet.secret, loadedWallet2.secret)
@@ -355,13 +377,13 @@ class HDWalletTest : WalletTest() {
 
             loadedWallet.updateLastUsedIndex(1)
 
-            val loadedWallet3 = assertNotNull(Wallet.loadById(loadedWallet.id, dbBuilder))
+            val loadedWallet3 = assertNotNull(Wallet.loadById(loadedWallet.id, serverInfo, dbBuilder))
 
             assertEquals(1, loadedWallet3.lastUsedIndex)
 
             loadedWallet.delete()
 
-            assertEquals(null, Wallet.loadById(wallet.id, dbBuilder))
+            assertEquals(null, Wallet.loadById(wallet.id, serverInfo, dbBuilder))
         }
     }
 
@@ -385,7 +407,7 @@ class HDWalletTest : WalletTest() {
 
             val repo: WalletRepo = ArkadeDI.arkadeKoin.get { parametersOf(dbBuilder) }
 
-            val loadedWallets = repo.loadWallets().filter { w -> w.type == Wallet.Type.HD }
+            val loadedWallets = repo.loadWallets(serverInfo).filter { w -> w.type == Wallet.Type.HD }
 
             assertEquals(wallets.size, loadedWallets.size)
 
@@ -444,7 +466,7 @@ class HDWalletTest : WalletTest() {
 
             contractsJson.forEachIndexed { index, contractJson ->
                 val (contract, state) = contractFromJson(contractJson, wallet.id)
-                wallet.saveContract(contract, state, Network.TESTNET)
+                wallet.saveContract(contract, state)
                 val contracts = wallet.getContracts()
                 assertEquals(index + 1, contracts.size)
 
@@ -480,9 +502,31 @@ class HDWalletTest : WalletTest() {
     }
 
     @Test
+    override fun should_not_load_wallet_on_a_different_network() {
+        runTest {
+            val secret = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+            val wallet =
+                Wallet.create(
+                    secret,
+                    serverInfo = serverInfo,
+                    dbBuilder = dbBuilder,
+                )
+            assertEquals(secret, wallet.secret)
+            assertEquals(Wallet.Type.HD, wallet.type)
+            assertEquals(0, wallet.lastUsedIndex)
+
+            wallet.save()
+
+            val newServerInfo = getArkServerInfo().copy(network = Network.TESTNET)
+
+            assertNull(Wallet.loadById(wallet.id, newServerInfo, dbBuilder))
+        }
+    }
+
+    @Test
     fun should_load_null_wallet_for_nonexistent_fingerprint() {
         runTest {
-            val wallet = Wallet.loadByFingerprint("00000000", dbBuilder)
+            val wallet = Wallet.loadByFingerprint("00000000", serverInfo, dbBuilder)
             assertEquals(null, wallet)
         }
     }
@@ -556,7 +600,7 @@ private fun vtxoFromJson(json: JsonElement): Pair<Vtxo.Data, String> {
     ) to comment
 }
 
-private fun contractFromJson(
+private suspend fun contractFromJson(
     json: JsonElement,
     walletId: String,
 ): Pair<ArkContract, ContractState> {
@@ -574,7 +618,7 @@ private fun contractFromJson(
             val value = entry.value
             key to value.jsonPrimitive.content
         }
-    return ArkContractParserImpl().parse(data, type, walletId) to state
+    return ArkContractParserImpl().parse(walletId, type, data) to state
 }
 
 private fun intentFromJson(

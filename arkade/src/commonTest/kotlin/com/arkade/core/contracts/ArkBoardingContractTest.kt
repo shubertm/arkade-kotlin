@@ -101,7 +101,7 @@ class ArkBoardingContractTest {
     fun parse_round_trip() {
         val contract = ArkBoardingContract(testWalletId, serverPubKeyDescriptor, ownerPubKeyDescriptor, exitDelay)
         val contractEntity = ContractEntity.fromContract(contract, network = Network.MAINNET)
-        val decoded = ArkBoardingContract.parse(contractEntity.additionalData, testWalletId) as ArkBoardingContract
+        val decoded = ArkBoardingContract.parse(testWalletId, contractEntity.additionalData) as ArkBoardingContract
 
         assertEquals(contract.type, decoded.type)
         assertEquals(contract.getScriptPubKey(Network.MAINNET), decoded.getScriptPubKey(Network.MAINNET))
