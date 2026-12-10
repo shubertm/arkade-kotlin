@@ -30,7 +30,7 @@ import fr.acinq.bitcoin.Script
  */
 abstract class ArkContract(
     val walletId: String,
-    protected val serverDescriptor: String?,
+    val serverDescriptor: String?,
 ) {
     /**
      * The contract type identifier used for serialization and parser dispatch.
@@ -159,4 +159,12 @@ abstract class ArkContract(
     abstract fun getAdditionalData(): Map<String, String>
 
     abstract suspend fun toArkCoin(vtxo: Vtxo.Data): ArkCoin
+
+    abstract fun copy(walletId: String = this.walletId): ArkContract
+
+    enum class Purpose {
+        RECEIVE,
+        SEND_TO_SELF,
+        BOARDING,
+    }
 }

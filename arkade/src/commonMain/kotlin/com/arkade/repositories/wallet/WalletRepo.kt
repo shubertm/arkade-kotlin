@@ -1,5 +1,6 @@
 package com.arkade.repositories.wallet
 
+import com.arkade.core.ArkServerInfo
 import com.arkade.core.bitcoin.Network
 import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ContractState
@@ -8,6 +9,7 @@ import com.arkade.core.wallet.Wallet
 import com.arkade.core.wallet.WalletIntentManager
 import com.arkade.repositories.contracts.ContractRepo
 import com.arkade.repositories.vtxos.VtxoRepo
+import com.arkade.storage.db.entities.ContractEntity
 import fr.acinq.bitcoin.OutPoint
 
 interface WalletRepo : WalletIntentManager {
@@ -30,7 +32,10 @@ interface WalletRepo : WalletIntentManager {
      * @param id The wallet's unique identifier.
      * @return The [Wallet] with the given identifier if it exists, `null` otherwise.
      */
-    suspend fun loadWalletById(id: String): Wallet?
+    suspend fun loadWalletById(
+        id: String,
+        serverInfo: ArkServerInfo,
+    ): Wallet?
 
     /**
      * Retrieve a wallet by its `fingerprint`.
@@ -38,14 +43,17 @@ interface WalletRepo : WalletIntentManager {
      * @param fingerprint The wallet's fingerprint.
      * @return The [Wallet] with the given `fingerprint` if it exists, `null` otherwise.
      */
-    suspend fun loadWalletByFingerprint(fingerprint: String): Wallet?
+    suspend fun loadWalletByFingerprint(
+        fingerprint: String,
+        serverInfo: ArkServerInfo,
+    ): Wallet?
 
     /**
      * Loads all wallets available in the repository.
      *
      * @return A list of [Wallet] objects; empty if no wallets are found.
      */
-    suspend fun loadWallets(): List<Wallet>
+    suspend fun loadWallets(serverInfo: ArkServerInfo): List<Wallet>
 
     /**
      * Deletes the wallet identified by the given `id`.
@@ -87,9 +95,25 @@ interface WalletRepo : WalletIntentManager {
     suspend fun saveContract(
         contract: ArkContract,
         state: ContractState,
-        walletId: String,
         network: Network,
+        metadata: Map<String, String>? = null,
     )
+
+    /**
+     * Persists an [ArkContract] with a recycled descriptor/script if eligible.
+     *
+     * @param contract The contract to persist.
+     * @param state The target [ContractState].
+     * @param network The Bitcoin network used to derive scriptPubKey.
+     * @param metadata Optional metadata map.
+     * @return `true` if saved successfully, `false` otherwise.
+     */
+    suspend fun saveRecycledContract(
+        contract: ArkContract,
+        state: ContractState,
+        network: Network,
+        metadata: Map<String, String>? = null,
+    ): Boolean
 
     /**
      * Retrieves a single [ArkContract] by its P2TR `scriptPubKey`.
@@ -98,12 +122,17 @@ interface WalletRepo : WalletIntentManager {
      * @return the [ArkContract] matching the given [scriptPubKey].
      * @throws IllegalArgumentException if no contract with the given [scriptPubKey] exists.
      */
-    suspend fun getContract(scriptPubKey: String): ArkContract
+    suspend fun getContract(scriptPubKey: String): Triple<ArkContract?, ContractState?, Map<String, String>?>
 
     /**
      * Retrieves all [ArkContract] instances belonging to the specified wallets.
      *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction.
+     *
      * @param walletIds the identifiers of the wallets whose contracts should be retrieved.
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
      * @return a list of contracts associated with the given [walletIds].
      */
     suspend fun getContracts(
@@ -116,8 +145,14 @@ interface WalletRepo : WalletIntentManager {
     /**
      * Retrieves all [ArkContract] instances belonging to the specified wallet.
      *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction
+     * (matching contracts with either a script in [scripts] OR a contract type in [contractTypes]), rather than an intersection.
+     *
      * @param walletId the identifier of the wallet whose contracts should be retrieved.
-     * @return a list of contracts associated with the given [walletId].
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
+     * @return a list of contracts associated with the given [walletId] matching the filters.
      */
     suspend fun getContracts(
         walletId: String,
@@ -127,11 +162,32 @@ interface WalletRepo : WalletIntentManager {
     ): List<ArkContract>
 
     /**
+     * Retrieves raw [ContractEntity] rows for [walletId], filtered by optional scripts, types, and state.
+     *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction.
+     *
+     * @param walletId The wallet identifier.
+     * @param scripts Optional filter array for scriptPubKeys (combined via OR with [contractTypes]).
+     * @param contractTypes Optional filter array for contract type identifiers (combined via OR with [scripts]).
+     * @param state Optional filter for lifecycle state (combined via AND).
+     * @return List of matching [ContractEntity] instances.
+     */
+    suspend fun getContractEntities(
+        walletId: String,
+        scripts: Array<String>? = null,
+        contractTypes: Array<String>? = null,
+        state: ContractState? = null,
+    ): List<ContractEntity>
+
+    /**
      * Deletes all [ArkContract] instances belonging to the specified wallet.
      *
      * @param walletId the identifier of the wallet whose contracts should be deleted.
      */
     suspend fun deleteContracts(walletId: String)
 
+    /**
+     * Deletes all [ArkContract] instances across all wallets.
+     */
     suspend fun deleteContracts()
 }

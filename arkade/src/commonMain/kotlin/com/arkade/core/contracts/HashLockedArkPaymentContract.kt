@@ -19,7 +19,7 @@ import fr.acinq.bitcoin.ScriptWitness
 class HashLockedArkPaymentContract(
     walletId: String,
     serverDescriptor: String,
-    private val userDescriptor: String,
+    val userDescriptor: String,
     private val exitDelay: Long,
     private val preimage: ByteArray,
     private val hashLockType: HashLockTapScript.HashLockType,
@@ -84,6 +84,18 @@ class HashLockedArkPaymentContract(
             vtxo.isSwept,
             vtxo.isUnrolled,
             vtxo.assets,
+        )
+    }
+
+    override fun copy(walletId: String): ArkContract {
+        requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
+        return HashLockedArkPaymentContract(
+            walletId,
+            serverDescriptor,
+            userDescriptor,
+            exitDelay,
+            preimage,
+            hashLockType,
         )
     }
 

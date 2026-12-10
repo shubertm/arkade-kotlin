@@ -11,7 +11,7 @@ import com.arkade.core.vtxos.Vtxo
 class ArkPaymentContract(
     walletId: String,
     serverDescriptor: String,
-    private val userDescriptor: String,
+    val userDescriptor: String,
     private val exitDelay: Long,
 ) : ArkContract(walletId, serverDescriptor) {
     override val type: String = TYPE
@@ -57,6 +57,16 @@ class ArkPaymentContract(
             isUnrolled = vtxo.isUnrolled,
             assets = vtxo.assets,
         )
+
+    override fun copy(walletId: String): ArkContract {
+        requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
+        return ArkPaymentContract(
+            walletId,
+            serverDescriptor,
+            userDescriptor,
+            exitDelay,
+        )
+    }
 
     /** Returns the collaborative leaf and its control block as a spending path. */
     private fun collaborativePath(): ScriptSpendingPath {

@@ -1,6 +1,6 @@
 package com.arkade.core.wallet
 
-import com.arkade.core.bitcoin.Network
+import com.arkade.core.ArkServerInfo
 import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ContractState
 import com.arkade.core.intents.ArkIntent
@@ -13,6 +13,7 @@ import com.arkade.core.wallet.signer.HDSigner
 import com.arkade.core.wallet.signer.Signer
 import com.arkade.core.wallet.signer.SingleKeySigner
 import com.arkade.repositories.wallet.WalletRepo
+import com.arkade.storage.db.entities.ContractEntity
 import fr.acinq.bitcoin.OutPoint
 import fr.acinq.bitcoin.psbt.Psbt
 import kotlinx.coroutines.CancellationException
@@ -32,24 +33,26 @@ class WalletImpl(
     override val type: Wallet.Type,
     override val accountDescriptor: String,
     override var lastUsedIndex: Int,
-    override val network: Network,
+    override val serverInfo: ArkServerInfo,
 ) : Wallet {
     /** The [Signer] used to fulfill [sign] and [signMessage], chosen based on [type]. */
     override val signer: Signer =
         when (type) {
             Wallet.Type.SINGLE_KEY -> SingleKeySigner.fromNSec(secret)
-            Wallet.Type.HD -> HDSigner.fromMnemonic(secret, network)
+            Wallet.Type.HD -> HDSigner.fromMnemonic(secret, serverInfo.network)
         }
 
     /**
      * The [AddressProvider] used to derive and recognize this wallet's descriptors, chosen
      * based on [type]. For HD wallets, it reads and updates [lastUsedIndex] via [updateLastUsedIndex].
      */
-    private val addressProvider: AddressProvider =
+    override val addressProvider: AddressProvider =
         when (type) {
-            Wallet.Type.SINGLE_KEY -> SingleKeyAddressProvider(accountDescriptor)
+            Wallet.Type.SINGLE_KEY -> SingleKeyAddressProvider(serverInfo, this, accountDescriptor)
             Wallet.Type.HD ->
                 HDAddressProvider(
+                    serverInfo,
+                    this,
                     accountDescriptor,
                     getLastUsedIndex = { lastUsedIndex },
                     updateLastUsedIndex = { updateLastUsedIndex(it) },
@@ -97,8 +100,14 @@ class WalletImpl(
         return result.isSuccess
     }
 
+    /**
+     * Persists a VTXO record to this wallet's repository.
+     */
     override suspend fun saveVtxo(vtxo: Vtxo.Data) = repo.saveVtxo(vtxo)
 
+    /**
+     * Retrieves VTXOs belonging to this wallet.
+     */
     override suspend fun getVtxos(
         outpoints: Array<OutPoint>?,
         includeSpent: Boolean?,
@@ -108,6 +117,9 @@ class WalletImpl(
             includeSpent,
         )
 
+    /**
+     * Deletes all VTXO records for this wallet.
+     */
     override suspend fun deleteVtxos() = repo.deleteVtxos()
 
     /**
@@ -115,18 +127,40 @@ class WalletImpl(
      *
      * @param contract the contract to persist.
      * @param state the lifecycle state to associate with the contract.
-     * @param network the Bitcoin network used to derive the contract's `scriptPubKey`.
      */
     override suspend fun saveContract(
         contract: ArkContract,
         state: ContractState,
-        network: Network,
-    ) {
-        repo.saveContract(contract, state, id, network)
+        metadata: Map<String, String>?,
+    ): ArkContract {
+        val contract = contract.copy(id)
+        repo.saveContract(contract, state, serverInfo.network, metadata)
+        return contract
     }
 
     /**
-     * Retrieves all contracts stored for this wallet.
+     * Attempts to save a recycled contract for this wallet, ensuring contract ownership matching this wallet's ID.
+     */
+    override suspend fun trySaveRecycledContract(
+        contract: ArkContract,
+        state: ContractState,
+        metadata: Map<String, String>?,
+    ): Pair<ArkContract, Boolean> {
+        val contract = contract.copy(id)
+        val isSaved = repo.saveRecycledContract(contract.copy(id), state, serverInfo.network, metadata)
+        return contract to isSaved
+    }
+
+    /**
+     * Retrieves a single [ArkContract] by scriptPubKey.
+     */
+    override suspend fun getContract(scriptPubKey: String): Triple<ArkContract?, ContractState?, Map<String, String>?> =
+        repo.getContract(scriptPubKey)
+
+    /**
+     * Retrieves all contracts stored for this wallet, filtered by optional scripts, contract types, and state.
+     *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction.
      *
      * @return a list of [ArkContract] instances associated with this wallet's [id].
      */
@@ -142,19 +176,42 @@ class WalletImpl(
     )
 
     /**
+     * Retrieves raw [ContractEntity] instances stored for this wallet.
+     *
+     * **Note:** When both [scripts] and [contractTypes] filters are non-empty, they combine as an **OR** disjunction.
+     */
+    override suspend fun getContractEntities(
+        scripts: Array<String>?,
+        contractTypes: Array<String>?,
+        state: ContractState?,
+    ): List<ContractEntity> = repo.getContractEntities(id, scripts, contractTypes, state)
+
+    /**
      * Deletes all contracts stored for this wallet.
      */
     override suspend fun deleteContracts() = repo.deleteContracts(id)
 
+    /**
+     * Persists an intent record for this wallet.
+     */
     override suspend fun saveIntent(intent: ArkIntent) {
         require(intent.walletId == id) { "Wallet should own intent" }
         repo.saveIntent(intent)
     }
 
+    /**
+     * Retrieves all intents associated with this wallet.
+     */
     override suspend fun getIntents(): List<ArkIntent> = repo.getIntents(id)
 
+    /**
+     * Retrieves intents associated with this wallet filtered by lifecycle [states].
+     */
     override suspend fun getIntents(states: Array<IntentState>): List<ArkIntent> = repo.getIntents(id, states)
 
+    /**
+     * Deletes all intents associated with this wallet.
+     */
     override suspend fun deleteIntents() = repo.deleteIntents(id)
 
     /**
@@ -196,4 +253,10 @@ class WalletImpl(
         descriptor: String,
         message: ByteArray,
     ): ByteArray = signer.signMessage(descriptor, message)
+
+    override suspend fun getNextContract(
+        purpose: ArkContract.Purpose,
+        state: ContractState,
+        inputContracts: List<ArkContract>?,
+    ) = addressProvider.getNextContract(purpose, state, inputContracts)
 }

@@ -9,7 +9,7 @@ import fr.acinq.bitcoin.psbt.Psbt
  * Implemented by [com.arkade.core.wallet.Wallet] to delegate signing operations to the
  * wallet's configured [signer].
  */
-interface WalletSignerManager {
+interface SignerManager {
     /** The [Signer] used to fulfill [sign] and [signMessage] requests. */
     val signer: Signer
 

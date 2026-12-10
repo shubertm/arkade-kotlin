@@ -1,13 +1,8 @@
 package com.arkade.core.wallet
 
-import androidx.room.RoomDatabase
-import com.arkade.storage.db.Database
-import com.arkade.storage.db.initializeTestDatabaseBuilder
 import kotlin.test.Test
 
 actual abstract class WalletTest actual constructor() : com.arkade.Test() {
-    actual val dbBuilder: RoomDatabase.Builder<Database> = initializeTestDatabaseBuilder()
-
     /**
      * Verifies that a wallet can be created successfully and stored in the test database.
      *
@@ -34,4 +29,7 @@ actual abstract class WalletTest actual constructor() : com.arkade.Test() {
 
     @Test
     actual abstract fun should_store_and_retrieve_valid_ark_intents_successfully()
+
+    @Test
+    actual abstract fun should_not_load_wallet_on_a_different_network()
 }

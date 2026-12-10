@@ -38,11 +38,32 @@ class ContractRepoImpl(
     override suspend fun save(
         contract: ArkContract,
         state: ContractState,
-        walletId: String,
         network: Network,
+        metadata: Map<String, String>?,
     ) {
         val contractEntity = ContractEntity.fromContract(contract, state, network)
+        if (!metadata.isNullOrEmpty()) contractEntity.metadata = metadata
         storage.save(contractEntity)
+    }
+
+    /**
+     * Converts [contract] to a [ContractEntity] and attempts to save it via [ContractStorage.saveRecycled].
+     *
+     * @param contract The contract to persist.
+     * @param state The lifecycle state to record.
+     * @param network The network used to derive scriptPubKey.
+     * @param metadata Optional metadata map.
+     * @return `true` if saved successfully, `false` otherwise.
+     */
+    override suspend fun saveRecycled(
+        contract: ArkContract,
+        state: ContractState,
+        network: Network,
+        metadata: Map<String, String>?,
+    ): Boolean {
+        val contractEntity = ContractEntity.fromContract(contract, state, network)
+        if (!metadata.isNullOrEmpty()) contractEntity.metadata = metadata
+        return storage.saveRecycled(contractEntity)
     }
 
     /**
@@ -52,10 +73,21 @@ class ContractRepoImpl(
      * @return the reconstructed [ArkContract].
      * @throws IllegalArgumentException if no contract with the given [scriptPubKey] is found.
      */
-    override suspend fun get(scriptPubKey: String): ArkContract {
+    override suspend fun get(scriptPubKey: String): Triple<ArkContract?, ContractState?, Map<String, String>?> {
         val contractEntity = storage.get(scriptPubKey)
-        requireNotNull(contractEntity) { "Contract not found" }
-        return contractParser.parse(contractEntity.additionalData, contractEntity.type, contractEntity.walletId)
+        return if (contractEntity != null) {
+            Triple(
+                contractParser.parse(
+                    contractEntity.walletId,
+                    contractEntity.type,
+                    contractEntity.additionalData,
+                ),
+                contractEntity.state,
+                contractEntity.metadata,
+            )
+        } else {
+            Triple(null, null, null)
+        }
     }
 
     /**
@@ -71,6 +103,9 @@ class ContractRepoImpl(
         contractTypes: Array<String>?,
         state: ContractState?,
     ): List<ArkContract> {
+        val walletIds = walletIds ?: emptyArray()
+        val scripts = scripts ?: emptyArray()
+        val contractTypes = contractTypes ?: emptyArray()
         val contractEntities =
             storage.getAll(
                 walletIds,
@@ -79,7 +114,7 @@ class ContractRepoImpl(
                 state,
             )
         return contractEntities.map {
-            contractParser.parse(it.additionalData, it.type, it.walletId)
+            contractParser.parse(it.walletId, it.type, it.additionalData)
         }
     }
 
@@ -104,9 +139,19 @@ class ContractRepoImpl(
                 state,
             )
         return contractEntities.map {
-            contractParser.parse(it.additionalData, it.type, it.walletId)
+            contractParser.parse(it.walletId, it.type, it.additionalData)
         }
     }
+
+    /**
+     * Fetches raw [ContractEntity] records for [walletId], filtered by optional scripts, types, and state.
+     */
+    override suspend fun getAllEntities(
+        walletId: String,
+        scripts: Array<String>?,
+        contractTypes: Array<String>?,
+        state: ContractState?,
+    ): List<ContractEntity> = storage.getAll(walletId, scripts, contractTypes, state)
 
     /**
      * Deletes all [ContractEntity] rows for the given wallet from storage.
@@ -115,5 +160,8 @@ class ContractRepoImpl(
      */
     override suspend fun deleteAll(walletId: String) = storage.deleteAll(walletId)
 
+    /**
+     * Deletes all [ContractEntity] rows across all wallets from storage.
+     */
     override suspend fun deleteAll() = storage.deleteAll()
 }
