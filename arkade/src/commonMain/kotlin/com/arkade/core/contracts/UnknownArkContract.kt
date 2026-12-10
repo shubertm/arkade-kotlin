@@ -45,6 +45,11 @@ class UnknownArkContract(
     /** Returns the stored address's P2TR script public key; [network] does not alter it. */
     override fun getScriptPubKey(network: Network): String = address.toP2TRScriptPubkey().toHexString()
 
+    override fun copy(walletId: String): ArkContract {
+        requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
+        return UnknownArkContract(walletId, serverDescriptor, address)
+    }
+
     companion object {
         const val TYPE = "Unknown"
 

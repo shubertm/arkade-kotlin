@@ -130,6 +130,16 @@ class ArkBoardingContract(
             assets = vtxo.assets,
         )
 
+    override fun copy(walletId: String): ArkContract {
+        requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
+        return ArkBoardingContract(
+            walletId,
+            serverDescriptor,
+            userDescriptor,
+            exitDelay,
+        )
+    }
+
     private fun collaborativePath(): ScriptSpendingPath {
         val scripts = getTapLeafScripts()
         val collaborativeScript = scripts[0]
@@ -168,8 +178,8 @@ class ArkBoardingContract(
          * or if `exit_delay` is a negative number.
          */
         fun parse(
-            data: Map<String, String>,
             walletId: String,
+            data: Map<String, String>,
         ): ArkContract {
             val serverPubKeyDescriptor = data["server"]
             val userPubKeyDescriptor = data["user"]

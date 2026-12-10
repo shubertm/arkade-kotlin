@@ -23,8 +23,8 @@ import fr.acinq.bitcoin.ScriptWitness
 class VHTLCContract(
     walletId: String,
     serverDescriptor: String,
-    private val senderDescriptor: String,
-    private val receiverDescriptor: String,
+    val senderDescriptor: String,
+    val receiverDescriptor: String,
     private val hash: ByteArray,
     private val refundLockTime: Long,
     private val unilateralClaimDelay: Long,
@@ -184,6 +184,35 @@ class VHTLCContract(
         }
 
         throw UnsupportedOperationException("Cannot transform contract into coin")
+    }
+
+    override fun copy(walletId: String): ArkContract {
+        requireNotNull(serverDescriptor) { "Failed to copy contract: missing server descriptor" }
+        return if (preimage != null) {
+            VHTLCContract(
+                walletId,
+                serverDescriptor,
+                senderDescriptor,
+                receiverDescriptor,
+                ByteVector(preimage!!),
+                refundLockTime,
+                unilateralClaimDelay,
+                unilateralRefundDelay,
+                unilateralRefundWithoutReceiverDelay,
+            )
+        } else {
+            VHTLCContract(
+                walletId,
+                serverDescriptor,
+                senderDescriptor,
+                receiverDescriptor,
+                hash,
+                refundLockTime,
+                unilateralClaimDelay,
+                unilateralRefundDelay,
+                unilateralRefundWithoutReceiverDelay,
+            )
+        }
     }
 
     /**

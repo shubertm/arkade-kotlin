@@ -137,3 +137,9 @@ fun <K, V> MutableMap<K, V>.tryRemove(key: K): Boolean {
     remove(key)
     return true
 }
+
+fun String.isHex(): Boolean =
+    isNotEmpty() &&
+        all {
+            it in '0'..'9' || it in 'A'..'F' || it in 'a'..'f'
+        }

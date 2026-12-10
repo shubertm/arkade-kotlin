@@ -1,6 +1,7 @@
 package com.arkade.repositories.wallet
 
 import androidx.room.RoomDatabase
+import com.arkade.core.ArkServerInfo
 import com.arkade.core.bitcoin.Network
 import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ContractState
@@ -14,6 +15,7 @@ import com.arkade.repositories.intents.IntentRepo
 import com.arkade.repositories.vtxos.VtxoRepo
 import com.arkade.storage.WalletStorage
 import com.arkade.storage.db.Database
+import com.arkade.storage.db.entities.ContractEntity
 import fr.acinq.bitcoin.OutPoint
 import org.koin.core.parameter.parametersOf
 
@@ -41,9 +43,12 @@ internal class WalletRepoImpl(
      * @param id The wallet's unique identifier.
      * @return The corresponding `Wallet` if found, `null` otherwise.
      */
-    override suspend fun loadWalletById(id: String): Wallet? {
+    override suspend fun loadWalletById(
+        id: String,
+        serverInfo: ArkServerInfo,
+    ): Wallet? {
         val entity = storage.loadWalletById(id)
-        return entity?.toWallet(this)
+        return entity?.toWallet(serverInfo, this)
     }
 
     /**
@@ -52,9 +57,12 @@ internal class WalletRepoImpl(
      * @param fingerprint The wallet's fingerprint.
      * @return The corresponding `Wallet` if found, `null` otherwise.
      */
-    override suspend fun loadWalletByFingerprint(fingerprint: String): Wallet? {
+    override suspend fun loadWalletByFingerprint(
+        fingerprint: String,
+        serverInfo: ArkServerInfo,
+    ): Wallet? {
         val entity = storage.loadWalletByFingerprint(fingerprint)
-        return entity?.toWallet(this)
+        return entity?.toWallet(serverInfo, this)
     }
 
     /**
@@ -62,9 +70,9 @@ internal class WalletRepoImpl(
      *
      * @return A list of [Wallet] objects; empty list if no wallets are stored.
      */
-    override suspend fun loadWallets(): List<Wallet> =
-        storage.loadWallets().map { entity ->
-            entity.toWallet(this)
+    override suspend fun loadWallets(serverInfo: ArkServerInfo): List<Wallet> =
+        storage.loadWallets().mapNotNull { entity ->
+            entity.toWallet(serverInfo, this)
         }
 
     /**
@@ -114,9 +122,19 @@ internal class WalletRepoImpl(
     override suspend fun saveContract(
         contract: ArkContract,
         state: ContractState,
-        walletId: String,
         network: Network,
-    ) = contractRepo.save(contract, state, walletId, network)
+        metadata: Map<String, String>?,
+    ) = contractRepo.save(contract, state, network, metadata)
+
+    /**
+     * Persists an [ArkContract] with a recycled descriptor/script by delegating to [contractRepo].
+     */
+    override suspend fun saveRecycledContract(
+        contract: ArkContract,
+        state: ContractState,
+        network: Network,
+        metadata: Map<String, String>?,
+    ) = contractRepo.saveRecycled(contract, state, network, metadata)
 
     /**
      * Retrieves a single [ArkContract] by its P2TR `scriptPubKey`.
@@ -125,7 +143,8 @@ internal class WalletRepoImpl(
      * @return the matching [ArkContract].
      * @throws IllegalArgumentException if no contract with the given [scriptPubKey] exists.
      */
-    override suspend fun getContract(scriptPubKey: String): ArkContract = contractRepo.get(scriptPubKey)
+    override suspend fun getContract(scriptPubKey: String): Triple<ArkContract?, ContractState?, Map<String, String>?> =
+        contractRepo.get(scriptPubKey)
 
     /**
      * Retrieves all contracts belonging to the specified wallets.
@@ -166,12 +185,31 @@ internal class WalletRepoImpl(
         )
 
     /**
+     * Retrieves raw [ContractEntity] rows for [walletId] by delegating to [contractRepo].
+     */
+    override suspend fun getContractEntities(
+        walletId: String,
+        scripts: Array<String>?,
+        contractTypes: Array<String>?,
+        state: ContractState?,
+    ): List<ContractEntity> =
+        contractRepo.getAllEntities(
+            walletId,
+            scripts,
+            contractTypes,
+            state,
+        )
+
+    /**
      * Deletes all contracts belonging to the specified wallet.
      *
      * @param walletId the identifier of the wallet whose contracts should be deleted.
      */
     override suspend fun deleteContracts(walletId: String) = contractRepo.deleteAll(walletId)
 
+    /**
+     * Deletes all contracts across all wallets.
+     */
     override suspend fun deleteContracts() = contractRepo.deleteAll()
 
     override suspend fun saveIntent(intent: ArkIntent) = intentRepo.save(intent)
