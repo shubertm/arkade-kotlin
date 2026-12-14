@@ -82,7 +82,7 @@ class ArkadeClientImpl(
             infoResponse.service_status,
             infoResponse.digest,
             infoResponse.max_tx_weight,
-            infoResponse.max_op_return_outputs,
+            infoResponse.max_op_return_outputs.toInt(),
         )
     }
 
