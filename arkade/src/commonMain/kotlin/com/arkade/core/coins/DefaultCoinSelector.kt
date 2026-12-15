@@ -1,0 +1,210 @@
+package com.arkade.core.coins
+
+import com.arkade.core.assets.AssetRequirement
+import com.arkade.core.fees.ArkTxWeightEstimator
+
+class DefaultCoinSelector : CoinSelector {
+    override suspend fun select(
+        availableCoins: List<ArkCoin>,
+        targetAmount: Long,
+        dustThreshold: Long,
+        currentSubDustOutputs: Int,
+        maxOpReturnOutputs: Int,
+        maxInputsWeightUnits: Int?,
+    ): List<ArkCoin> {
+        val availableCoins = availableCoins.filterNot { coin -> coin.isUnrolled }
+
+        if (availableCoins.isEmpty()) throw Exception("Not enough funds to create transaction: $targetAmount")
+
+        val totalAvailableAmount = availableCoins.sumOf { coin -> coin.txOut.amount.sat }
+
+        if (totalAvailableAmount < targetAmount) {
+            throw Exception("Not enough funds to create transaction: $targetAmount")
+        }
+
+        var currentTotalAmount = 0L
+        var usedWu = 0
+
+        val canAddSubDustChange = currentSubDustOutputs + 1 <= maxOpReturnOutputs
+
+        val selectedCoins =
+            buildList {
+                availableCoins.forEach { coin ->
+                    if (currentTotalAmount >= targetAmount) {
+                        val change = currentTotalAmount - targetAmount
+                        if (change == 0L || change >= dustThreshold || canAddSubDustChange) {
+                            return@forEach
+                        }
+                    }
+
+                    val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+
+                    if (maxInputsWeightUnits != null && (usedWu + coinWu) > maxInputsWeightUnits) {
+                        if (currentTotalAmount >= targetAmount) return@forEach
+                        throw TooManyInputsException(maxInputsWeightUnits)
+                    }
+
+                    add(coin)
+                    currentTotalAmount += coin.txOut.amount.sat
+                    usedWu += coinWu
+                }
+            }
+
+        val finalChange = currentTotalAmount - targetAmount
+
+        if (finalChange in 1..<dustThreshold && !canAddSubDustChange) {
+            val remainingCoins = availableCoins.filterNot { coin -> selectedCoins.contains(coin) }
+
+            remainingCoins.forEach { coin ->
+                val extraWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+                if (maxInputsWeightUnits != null && (usedWu + extraWu) > maxInputsWeightUnits) {
+                    return@forEach
+                }
+                val newChange = finalChange + coin.txOut.amount.sat
+                if (newChange >= dustThreshold) {
+                    val selectedCoins = selectedCoins + coin
+                    return selectedCoins
+                }
+            }
+
+            val betterSelection = tryFindBetterSelection(availableCoins, targetAmount, dustThreshold)
+            if (betterSelection != null) return betterSelection
+
+            if (maxInputsWeightUnits != null) {
+                var cappedWu = 0L
+                val cappedCoins =
+                    buildList {
+                        availableCoins.sortedByDescending { coin -> coin.txOut.amount.sat }.forEach { coin ->
+                            val wu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+                            if (cappedWu + wu > maxInputsWeightUnits) return@forEach
+                            add(coin)
+                            cappedWu += wu
+                        }
+                    }
+                if (cappedCoins.sumOf { coin -> coin.txOut.amount.sat } < targetAmount) {
+                    throw TooManyInputsException(maxInputsWeightUnits)
+                }
+                return cappedCoins
+            }
+
+            return availableCoins
+        }
+        return selectedCoins
+    }
+
+    override suspend fun select(
+        availableCoins: List<ArkCoin>,
+        targetAmount: Long,
+        assetRequirements: List<AssetRequirement>,
+        dustThreshold: Long,
+        currentSubDustOutputs: Int,
+        maxOpReturnOutputs: Int,
+        maxInputsWeightUnits: Int?,
+    ): List<ArkCoin> {
+        val availableCoins = availableCoins.filterNot { coin -> coin.isUnrolled }
+
+        if (assetRequirements.isEmpty()) {
+            return select(availableCoins, targetAmount, dustThreshold, currentSubDustOutputs, maxOpReturnOutputs)
+        }
+
+        var btcFromAssetCoins = 0L
+        var usedWu = 0
+
+        val selectedCoins =
+            buildList {
+                assetRequirements.forEach { assetReq ->
+                    val assetCoins =
+                        availableCoins
+                            .filter { coin ->
+                                this.contains(coin) &&
+                                    !coin.assets.isNullOrEmpty() &&
+                                    coin.assets.any { coinAsset -> coinAsset.id == assetReq.assetId.toString() }
+                            }.sortedBy { coin ->
+                                coin.assets?.first { coinAsset -> coinAsset.id == assetReq.assetId.toString() }?.amount
+                            }
+
+                    var assetTotal = 0L
+                    assetCoins.forEach { coin ->
+                        if (assetTotal >= assetReq.amount) return@forEach
+
+                        val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+
+                        if (maxInputsWeightUnits != null && usedWu + coinWu > maxInputsWeightUnits) {
+                            throw TooManyInputsException(maxInputsWeightUnits)
+                        }
+
+                        add(coin)
+                        btcFromAssetCoins += coin.txOut.amount.sat
+                        usedWu += coinWu
+                        assetTotal += coin.assets
+                            ?.first { asset ->
+                                asset.id == assetReq.assetId.toString()
+                            }?.amount
+                            ?.longValue() ?: 0L
+                    }
+
+                    if (assetTotal < assetReq.amount) {
+                        throw Exception("Not enough ${assetReq.assetId} funds: have {assetTotal}, need ${assetReq.amount}")
+                    }
+                }
+            }
+
+        val remainingBtc = targetAmount - btcFromAssetCoins
+
+        if (remainingBtc <= 0) return selectedCoins
+
+        val remainingCoins = availableCoins.filterNot { coin -> selectedCoins.contains(coin) }
+
+        if (remainingCoins.isEmpty() || remainingCoins.sumOf { coin -> coin.txOut.amount.sat } < remainingBtc) {
+            if (selectedCoins.sumOf { coin -> coin.txOut.amount.sat } >= targetAmount) {
+                return selectedCoins
+            }
+
+            throw Exception("Not enough BTC funds to create transaction")
+        }
+
+        val remainingBudget = if (maxInputsWeightUnits != null) maxInputsWeightUnits + usedWu else null
+
+        val selectedRemainingCoins =
+            select(
+                remainingCoins,
+                remainingBtc,
+                dustThreshold,
+                currentSubDustOutputs,
+                maxOpReturnOutputs,
+                remainingBudget,
+            )
+
+        return selectedCoins + selectedRemainingCoins
+    }
+
+    private fun tryFindBetterSelection(
+        availableCoins: List<ArkCoin>,
+        targetAmount: Long,
+        dustThreshold: Long,
+    ): List<ArkCoin>? {
+        availableCoins.forEach { coin ->
+            if (coin.txOut.amount.sat == targetAmount) return listOf(coin)
+        }
+
+        for (coinIndex in availableCoins.indices step 2) {
+            val coin1 = availableCoins[coinIndex]
+            val coin2 = availableCoins[coinIndex + 1]
+            val totalAmount = coin1.txOut.amount.sat + coin2.txOut.amount.sat
+            val change = totalAmount - targetAmount
+            if (change == 0L || change >= dustThreshold) return listOf(coin1, coin2)
+        }
+
+        for (coinIndex in availableCoins.indices step 3) {
+            if (coinIndex >= 10) break
+            val coin1 = availableCoins[coinIndex]
+            val coin2 = availableCoins[coinIndex + 1]
+            val coin3 = availableCoins[coinIndex + 2]
+            val totalAmount = coin1.txOut.amount.sat + coin2.txOut.amount.sat + coin3.txOut.amount.sat
+            val change = totalAmount - targetAmount
+            if (change == 0L || change >= dustThreshold) return listOf(coin1, coin2, coin3)
+        }
+
+        return null
+    }
+}
