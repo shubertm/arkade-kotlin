@@ -16,6 +16,7 @@ import io.ktor.util.sha256
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 
 class DefaultCoinSelectorTest {
     private val serverPubKey = "03aad52d58162e9eefeafc7ad8a1cdca8060b5f01df1e7583362d052e266208f88"
@@ -62,6 +63,21 @@ class DefaultCoinSelectorTest {
                     .first()
                     .txOut.amount.sat,
             )
+        }
+    }
+
+    @Test
+    fun should_throw_when_balance_is_not_sufficient() {
+        runTest {
+            val coins = listOf(createCoin(3000), createCoin(2000))
+            val targetAmount = 10000L
+            val dustAmount = 546L
+
+            val throwable =
+                assertFails {
+                    coinSelector.select(coins, targetAmount, dustAmount, 0)
+                }
+            assertEquals("Not enough funds to create transaction: $targetAmount", throwable.message)
         }
     }
 
