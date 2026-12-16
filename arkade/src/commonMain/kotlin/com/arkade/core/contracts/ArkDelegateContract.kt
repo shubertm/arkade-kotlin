@@ -66,14 +66,11 @@ class ArkDelegateContract(
             vtxo.expiresAtHeight,
             vtxo.outpoint,
             vtxo.txOut,
-            userDescriptor,
             collaborativePath(),
-            null,
-            null,
-            null,
             vtxo.isSwept,
             vtxo.isUnrolled,
-            vtxo.assets,
+            signerDescriptor = userDescriptor,
+            assets = vtxo.assets,
         )
 
     override fun copy(walletId: String): ArkContract {

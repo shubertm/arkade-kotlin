@@ -48,14 +48,11 @@ class ArkNoteContract(
             vtxo.expiresAtHeight,
             outpoint,
             vtxo.txOut,
-            null,
             claimPath(),
-            ScriptWitness(listOf(ByteVector(preimage))),
-            null,
-            null,
             true,
             vtxo.isUnrolled,
-            vtxo.assets,
+            ScriptWitness(listOf(ByteVector(preimage))),
+            assets = vtxo.assets,
         )
 
     override fun copy(walletId: String): ArkContract =

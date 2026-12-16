@@ -8,7 +8,7 @@ interface CoinSelector {
         targetAmount: Long,
         dustThreshold: Long,
         currentSubDustOutputs: Int,
-        maxOpReturnOutputs: Int,
+        maxOpReturnOutputs: Int = 1,
         maxInputsWeightUnits: Int? = null,
     ): List<ArkCoin>
 
@@ -18,7 +18,7 @@ interface CoinSelector {
         assetRequirements: List<AssetRequirement>,
         dustThreshold: Long,
         currentSubDustOutputs: Int,
-        maxOpReturnOutputs: Int,
+        maxOpReturnOutputs: Int = 1,
         maxInputsWeightUnits: Int? = null,
     ): List<ArkCoin>
 }
