@@ -41,6 +41,30 @@ class DefaultCoinSelectorTest {
         }
     }
 
+    @Test
+    fun should_select_greedily_with_change_above_dust() {
+        runTest {
+            val coins =
+                listOf(
+                    createCoin(8000),
+                    createCoin(5000),
+                    createCoin(3000),
+                )
+            val targetAmount = 7000L
+            val dustAmount = 546L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0)
+
+            assertEquals(1, selectedCoins.size)
+            assertEquals(
+                8000,
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat,
+            )
+        }
+    }
+
     private fun createCoin(amount: Long): ArkCoin {
         val contract = makeContract() as ArkPaymentContract
         val outpoint = OutPoint(TxId(sha256(secureRandom())), 0)
