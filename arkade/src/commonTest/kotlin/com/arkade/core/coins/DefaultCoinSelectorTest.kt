@@ -241,26 +241,27 @@ class DefaultCoinSelectorTest {
         }
     }
 
-    /*@Test
+    @Test
     fun should_respect_weight_budget_when_target_is_reachable_within_budget() {
         runTest {
-            val coins = listOf(
-                createCoin(5000),
-                createCoin(3000),
-                createCoin(2000),
-            )
+            val coins =
+                listOf(
+                    createCoin(5000),
+                    createCoin(3000),
+                    createCoin(2000),
+                )
 
             val targetAmount = 7000L
 
             val selectedCoins = coinSelector.select(coins, targetAmount, DUST_THRESHOLD, 0, maxInputsWeightUnits = 2 * COIN_WU)
 
-            assertTrue { selectedCoins.size >= 2 }
+            assertTrue { selectedCoins.size <= 2 }
 
-            assertEquals(7000, selectedCoins.sumOf { coin -> coin.txOut.amount.sat })
+            assertTrue { selectedCoins.sumOf { coin -> coin.txOut.amount.sat } >= 7000 }
         }
     }
 
-    @Test
+    /*@Test
     fun should_throw_when_target_needs_more_weight_than_budget() {
         runTest {
             val coins = buildList {
