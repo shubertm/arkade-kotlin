@@ -116,7 +116,7 @@ class DefaultCoinSelector : CoinSelector {
                     val assetCoins =
                         availableCoins
                             .filter { coin ->
-                                this.contains(coin) &&
+                                !this.contains(coin) &&
                                     !coin.assets.isNullOrEmpty() &&
                                     coin.assets.any { coinAsset -> coinAsset.id == assetReq.assetId.toString() }
                             }.sortedBy { coin ->
@@ -144,7 +144,7 @@ class DefaultCoinSelector : CoinSelector {
                     }
 
                     if (assetTotal < assetReq.amount) {
-                        throw Exception("Not enough ${assetReq.assetId} funds: have {assetTotal}, need ${assetReq.amount}")
+                        throw Exception("Not enough ${assetReq.assetId} funds: have $assetTotal, need ${assetReq.amount}")
                     }
                 }
             }
