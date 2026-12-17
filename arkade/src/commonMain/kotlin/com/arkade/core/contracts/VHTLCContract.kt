@@ -138,14 +138,12 @@ class VHTLCContract(
                 vtxo.expiresAtHeight,
                 vtxo.outpoint,
                 vtxo.txOut,
-                receiverDescriptor,
                 claimPath(),
-                witness,
-                null,
-                null,
                 vtxo.isSwept,
                 vtxo.isUnrolled,
-                vtxo.assets,
+                witness,
+                signerDescriptor = receiverDescriptor,
+                assets = vtxo.assets,
             )
         }
 
@@ -172,14 +170,12 @@ class VHTLCContract(
                 vtxo.expiresAtHeight,
                 vtxo.outpoint,
                 vtxo.txOut,
-                senderDescriptor,
                 refundWithoutReceiverPath(),
-                null,
-                refundLockTime,
-                null,
                 vtxo.isSwept,
                 vtxo.isUnrolled,
-                vtxo.assets,
+                lockTime = refundLockTime,
+                signerDescriptor = senderDescriptor,
+                assets = vtxo.assets,
             )
         }
 
@@ -232,14 +228,11 @@ class VHTLCContract(
             vtxo.expiresAtHeight,
             vtxo.outpoint,
             vtxo.txOut,
-            senderDescriptor,
             cooperativePath(),
-            null,
-            null,
-            null,
             vtxo.isSwept,
             vtxo.isUnrolled,
-            vtxo.assets,
+            signerDescriptor = senderDescriptor,
+            assets = vtxo.assets,
         )
     }
 
