@@ -160,6 +160,159 @@ class DefaultCoinSelectorTest {
         }
     }
 
+    @Test
+    fun should_select_additional_bitcoins_when_asset_coins_have_insufficient_bitcoins() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val coins = listOf(createCoinWithAssets(500, listOf(Asset(assetId.toString(), 100.toBigDecimal()))), createCoin(3000))
+
+            val requirements = listOf(AssetRequirement(assetId, 50))
+            val targetAmount = 2000L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, requirements, DUST_THRESHOLD, 0)
+
+            assertEquals(2, selectedCoins.size)
+        }
+    }
+
+    @Test
+    fun should_throw_when_asset_funds_insufficient() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val coins =
+                listOf(
+                    createCoinWithAssets(5000, listOf(Asset(assetId.toString(), 30.toBigDecimal()))),
+                    createCoin(3000),
+                )
+
+            val requirements = listOf(AssetRequirement(assetId, 50))
+            val targetAmount = 1000L
+
+            val throwable =
+                assertFails {
+                    coinSelector.select(coins, targetAmount, requirements, DUST_THRESHOLD, 0)
+                }
+
+            assertEquals(
+                "Not enough $assetId funds: have ${coins.first().assets?.first()?.amount?.longValue()}, need ${requirements.first().amount}",
+                throwable.message,
+            )
+        }
+    }
+
+    @Test
+    fun should_select_multiple_coins_for_multiple_assets() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val assetId1 = AssetId.create(sha256(secureRandom()), 0)
+            val coins =
+                listOf(
+                    createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 100.toBigDecimal()))),
+                    createCoinWithAssets(
+                        3000,
+                        listOf(
+                            Asset(assetId1.toString(), 200.toBigDecimal()),
+                        ),
+                    ),
+                    createCoin(4000),
+                )
+
+            val requirements =
+                listOf(
+                    AssetRequirement(assetId, 50),
+                    AssetRequirement(assetId1, 100),
+                )
+
+            val targetAmount = 1000L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, requirements, DUST_THRESHOLD, 0)
+
+            assertEquals(2, selectedCoins.size)
+        }
+    }
+
+    @Test
+    fun should_fallback_to_standard_selection_with_no_asset_requirements() {
+        runTest {
+            val coins = listOf(createCoin(5000))
+            val targetAmount = 3000L
+            val selectedCoins = coinSelector.select(coins, targetAmount, emptyList(), DUST_THRESHOLD, 0)
+            assertEquals(1, selectedCoins.size)
+        }
+    }
+
+    /*@Test
+    fun should_respect_weight_budget_when_target_is_reachable_within_budget() {
+        runTest {
+            val coins = listOf(
+                createCoin(5000),
+                createCoin(3000),
+                createCoin(2000),
+            )
+
+            val targetAmount = 7000L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, DUST_THRESHOLD, 0, maxInputsWeightUnits = 2 * COIN_WU)
+
+            assertTrue { selectedCoins.size >= 2 }
+
+            assertEquals(7000, selectedCoins.sumOf { coin -> coin.txOut.amount.sat })
+        }
+    }
+
+    @Test
+    fun should_throw_when_target_needs_more_weight_than_budget() {
+        runTest {
+            val coins = buildList {
+                (0 until 10).forEach { _ ->
+                    add(createCoin(1000))
+                }
+            }
+
+            val targetAmount = 5000L
+
+            assertFailsWith<TooManyInputsException> {
+                coinSelector.select(coins, targetAmount, DUST_THRESHOLD, 0, maxInputsWeightUnits = 4 * COIN_WU)
+            }
+        }
+    }*/
+
+    @Test
+    fun should_throw_when_balance_is_insufficient_under_budget() {
+        runTest {
+            val coins =
+                listOf(
+                    createCoin(1000),
+                    createCoin(1000),
+                )
+
+            val targetAmount = 5000L
+
+            val throwable =
+                assertFails {
+                    coinSelector.select(coins, targetAmount, DUST_THRESHOLD, 0, maxInputsWeightUnits = 1 * COIN_WU)
+                }
+            assertEquals("Not enough funds to create transaction: $targetAmount", throwable.message)
+        }
+    }
+
+    /*@Test
+    fun should_respect_weight_budget_across_asset_and_bitcoins() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val coins = listOf(
+                createCoinWithAssets(500, listOf(Asset(assetId.toString(), 100.toBigDecimal()))),
+            createCoin(3000)
+            )
+            val requirements = listOf(AssetRequirement(assetId, 50))
+            val targetAmount = 2000L
+
+            assertFailsWith<TooManyInputsException> {
+                coinSelector.select(coins, targetAmount, requirements, DUST_THRESHOLD, 0, maxInputsWeightUnits = 1 * COIN_WU)
+            }
+        }
+    }*/
+
     private fun createCoin(amount: Long): ArkCoin {
         val contract = makeContract() as ArkPaymentContract
         val outpoint = OutPoint(TxId(sha256(secureRandom())), 0)
@@ -209,4 +362,9 @@ class DefaultCoinSelectorTest {
             userPubKey.toXOnlyPubKey().taprootDescriptor(),
             144,
         )
+
+    companion object {
+        private const val DUST_THRESHOLD = 546L
+        private const val COIN_WU = 430
+    }
 }
