@@ -299,14 +299,15 @@ class DefaultCoinSelectorTest {
         }
     }
 
-    /*@Test
+    @Test
     fun should_respect_weight_budget_across_asset_and_bitcoins() {
         runTest {
             val assetId = AssetId.create(sha256(secureRandom()), 0)
-            val coins = listOf(
-                createCoinWithAssets(500, listOf(Asset(assetId.toString(), 100.toBigDecimal()))),
-            createCoin(3000)
-            )
+            val coins =
+                listOf(
+                    createCoinWithAssets(500, listOf(Asset(assetId.toString(), 100.toBigDecimal()))),
+                    createCoin(3000),
+                )
             val requirements = listOf(AssetRequirement(assetId, 50))
             val targetAmount = 2000L
 
@@ -314,7 +315,7 @@ class DefaultCoinSelectorTest {
                 coinSelector.select(coins, targetAmount, requirements, DUST_THRESHOLD, 0, maxInputsWeightUnits = 1 * COIN_WU)
             }
         }
-    }*/
+    }
 
     private fun createCoin(amount: Long): ArkCoin {
         val contract = makeContract() as ArkPaymentContract

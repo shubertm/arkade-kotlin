@@ -163,7 +163,7 @@ class DefaultCoinSelector : CoinSelector {
             throw Exception("Not enough BTC funds to create transaction")
         }
 
-        val remainingBudget = if (maxInputsWeightUnits != null) maxInputsWeightUnits + usedWu else null
+        val remainingBudget = if (maxInputsWeightUnits != null) maxInputsWeightUnits - usedWu else null
 
         val selectedRemainingCoins =
             select(
