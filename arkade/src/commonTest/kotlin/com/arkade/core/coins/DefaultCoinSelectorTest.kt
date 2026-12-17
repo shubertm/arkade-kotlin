@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -261,22 +262,23 @@ class DefaultCoinSelectorTest {
         }
     }
 
-    /*@Test
+    @Test
     fun should_throw_when_target_needs_more_weight_than_budget() {
         runTest {
-            val coins = buildList {
-                (0 until 10).forEach { _ ->
-                    add(createCoin(1000))
+            val coins =
+                buildList {
+                    (0 until 10).forEach { _ ->
+                        add(createCoin(1000))
+                    }
                 }
-            }
 
-            val targetAmount = 5000L
+            val targetAmount = 6000L
 
             assertFailsWith<TooManyInputsException> {
                 coinSelector.select(coins, targetAmount, DUST_THRESHOLD, 0, maxInputsWeightUnits = 4 * COIN_WU)
             }
         }
-    }*/
+    }
 
     @Test
     fun should_throw_when_balance_is_insufficient_under_budget() {
