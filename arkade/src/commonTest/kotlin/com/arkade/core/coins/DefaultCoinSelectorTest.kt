@@ -50,6 +50,25 @@ class DefaultCoinSelectorTest {
     }
 
     @Test
+    fun should_select_exact_coin_when_available_with_respect_to_weight() {
+        runTest {
+            val coins = listOf(createCoin(6000L), createCoin(5000L))
+            val targetAmount = 5000L
+            val dustAmount = 546L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0, maxInputsWeightUnits = 1 * COIN_WU)
+
+            assertEquals(1, selectedCoins.size)
+            assertEquals(
+                targetAmount,
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat,
+            )
+        }
+    }
+
+    @Test
     fun should_select_greedily_with_change_above_dust() {
         runTest {
             val coins =

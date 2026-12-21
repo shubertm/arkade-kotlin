@@ -30,14 +30,24 @@ class DefaultCoinSelector : CoinSelector {
         val selectedCoins =
             buildList {
                 availableCoins.forEach { coin ->
+
+                    val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+
+                    if (coin.txOut.amount.sat == targetAmount) {
+                        if (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits) return@forEach
+                        clear()
+                        add(coin)
+                        currentTotalAmount = coin.txOut.amount.sat
+                        usedWu = coinWu
+                        return@buildList
+                    }
+
                     if (currentTotalAmount >= targetAmount) {
                         val change = currentTotalAmount - targetAmount
                         if (change == 0L || change >= dustThreshold || canAddSubDustChange) {
                             return@forEach
                         }
                     }
-
-                    val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
 
                     if (maxInputsWeightUnits != null && (usedWu + coinWu) > maxInputsWeightUnits) {
                         if (currentTotalAmount >= targetAmount) return@forEach
