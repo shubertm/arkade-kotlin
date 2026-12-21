@@ -69,7 +69,7 @@ class ArkPaymentContract(
     }
 
     /** Returns the collaborative leaf and its control block as a spending path. */
-    private fun collaborativePath(): ScriptSpendingPath {
+    fun collaborativePath(): ScriptSpendingPath {
         val scripts = getTapLeafScripts()
         val collaborativeScript = scripts[0]
         val controlBlock = getControlBlock(collaborativeScript)
