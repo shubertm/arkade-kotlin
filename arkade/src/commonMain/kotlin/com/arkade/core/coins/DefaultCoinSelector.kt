@@ -33,13 +33,21 @@ class DefaultCoinSelector : CoinSelector {
 
                     val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
 
-                    if (coin.txOut.amount.sat == targetAmount) {
-                        if (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits) return@forEach
+                    if (coin.txOut.amount.sat >= targetAmount) {
+                        if (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits) {
+                            throw TooManyInputsException(maxInputsWeightUnits)
+                        }
+
                         clear()
                         add(coin)
                         currentTotalAmount = coin.txOut.amount.sat
                         usedWu = coinWu
-                        return@buildList
+
+                        if (currentTotalAmount > targetAmount) {
+                            return@forEach
+                        } else {
+                            return@buildList
+                        }
                     }
 
                     if (currentTotalAmount >= targetAmount) {
@@ -134,23 +142,41 @@ class DefaultCoinSelector : CoinSelector {
                             }
 
                     var assetTotal = 0L
-                    assetCoins.forEach { coin ->
-                        if (assetTotal >= assetReq.amount) return@forEach
 
-                        val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+                    run checkAssetCoins@{
+                        assetCoins.forEach { coin ->
+                            val assetAmount =
+                                coin.assets
+                                    ?.first { asset ->
+                                        asset.id == assetReq.assetId.toString()
+                                    }?.amount
+                                    ?.longValue()
 
-                        if (maxInputsWeightUnits != null && usedWu + coinWu > maxInputsWeightUnits) {
-                            throw TooManyInputsException(maxInputsWeightUnits)
+                            val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+
+                            if (assetAmount != null && assetAmount >= assetReq.amount) {
+                                if (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits) return@forEach
+                                removeAll { removedCoin ->
+                                    removedCoin.assets?.map { asset -> asset.id }?.contains(assetReq.assetId.toString()) == true
+                                }
+                                add(coin)
+                                assetTotal = coin.txOut.amount.sat
+                                btcFromAssetCoins = coin.txOut.amount.sat
+                                usedWu = coinWu
+                                return@checkAssetCoins
+                            }
+
+                            if (assetTotal >= assetReq.amount) return@forEach
+
+                            if (maxInputsWeightUnits != null && usedWu + coinWu > maxInputsWeightUnits) {
+                                throw TooManyInputsException(maxInputsWeightUnits)
+                            }
+
+                            add(coin)
+                            btcFromAssetCoins += coin.txOut.amount.sat
+                            usedWu += coinWu
+                            assetTotal += assetAmount ?: 0L
                         }
-
-                        add(coin)
-                        btcFromAssetCoins += coin.txOut.amount.sat
-                        usedWu += coinWu
-                        assetTotal += coin.assets
-                            ?.first { asset ->
-                                asset.id == assetReq.assetId.toString()
-                            }?.amount
-                            ?.longValue() ?: 0L
                     }
 
                     if (assetTotal < assetReq.amount) {

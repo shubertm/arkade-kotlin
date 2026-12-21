@@ -52,11 +52,23 @@ class DefaultCoinSelectorTest {
     @Test
     fun should_select_exact_coin_when_available_with_respect_to_weight() {
         runTest {
-            val coins = listOf(createCoin(6000L), createCoin(5000L))
+            var coins = listOf(createCoin(5000L), createCoin(6000L))
             val targetAmount = 5000L
             val dustAmount = 546L
 
-            val selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0, maxInputsWeightUnits = 1 * COIN_WU)
+            var selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0, maxInputsWeightUnits = 1 * COIN_WU)
+
+            assertEquals(1, selectedCoins.size)
+            assertEquals(
+                targetAmount,
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat,
+            )
+
+            coins = listOf(createCoin(5000L), createCoin(5000L))
+
+            selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0, maxInputsWeightUnits = 1 * COIN_WU)
 
             assertEquals(1, selectedCoins.size)
             assertEquals(
@@ -68,8 +80,8 @@ class DefaultCoinSelectorTest {
         }
     }
 
-    /*@Test
-    fun should_select_coin_at_any_position_with_respect_to_weight() {
+    @Test
+    fun should_select_target_amount_satisfying_coin_at_any_position_with_respect_to_weight() {
         runTest {
             val coins = listOf(createCoin(1000L), createCoin(5000L))
             val targetAmount = 4000L
@@ -83,7 +95,7 @@ class DefaultCoinSelectorTest {
                     .txOut.amount.sat > targetAmount
             }
         }
-    }*/
+    }
 
     @Test
     fun should_select_as_many_coins_at_unavoidable_sub_dust_change_with_respect_to_weight() {
@@ -212,6 +224,32 @@ class DefaultCoinSelectorTest {
 
             assertEquals(1, selectedCoins.size)
             assertNotNull(selectedCoins.first().assets)
+        }
+    }
+
+    @Test
+    fun should_select_target_amount_satisfying_asset_coin_at_any_position_with_respect_to_weight() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+
+            val coins =
+                listOf(
+                    createCoinWithAssets(1000, listOf(Asset(assetId.toString(), 1.toBigDecimal()))),
+                    createCoinWithAssets(4000, listOf(Asset(assetId.toString(), 100.toBigDecimal()))),
+                )
+
+            val requirements = listOf(AssetRequirement(assetId, 50))
+            val targetAmount = 4000L
+            val dustAmount = 546L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, requirements, dustAmount, 0, maxInputsWeightUnits = 1 * COIN_WU)
+
+            assertEquals(1, selectedCoins.size)
+            assertTrue {
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat >= targetAmount
+            }
         }
     }
 
