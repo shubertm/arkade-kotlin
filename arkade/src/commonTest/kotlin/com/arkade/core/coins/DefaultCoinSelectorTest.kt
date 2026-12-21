@@ -68,6 +68,41 @@ class DefaultCoinSelectorTest {
         }
     }
 
+    /*@Test
+    fun should_select_coin_at_any_position_with_respect_to_weight() {
+        runTest {
+            val coins = listOf(createCoin(1000L), createCoin(5000L))
+            val targetAmount = 4000L
+            val dustAmount = 546L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0, maxInputsWeightUnits = 1 * COIN_WU)
+
+            assertTrue {
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat > targetAmount
+            }
+        }
+    }*/
+
+    @Test
+    fun should_select_as_many_coins_at_unavoidable_sub_dust_change_with_respect_to_weight() {
+        runTest {
+            val coins = listOf(createCoin(5100L), createCoin(1000L))
+            val targetAmount = 5000L
+            val dustAmount = 546L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 1, 1, maxInputsWeightUnits = 1 * COIN_WU)
+
+            assertEquals(1, selectedCoins.size)
+            assertTrue {
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat > targetAmount
+            }
+        }
+    }
+
     @Test
     fun should_select_greedily_with_change_above_dust() {
         runTest {

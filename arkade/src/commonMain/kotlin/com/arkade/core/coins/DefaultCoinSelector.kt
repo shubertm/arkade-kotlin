@@ -77,7 +77,7 @@ class DefaultCoinSelector : CoinSelector {
                 }
             }
 
-            val betterSelection = tryFindBetterSelection(availableCoins, targetAmount, dustThreshold)
+            val betterSelection = tryFindBetterSelection(availableCoins, targetAmount, dustThreshold, maxInputsWeightUnits)
             if (betterSelection != null) return betterSelection
 
             if (maxInputsWeightUnits != null) {
@@ -192,6 +192,7 @@ class DefaultCoinSelector : CoinSelector {
         availableCoins: List<ArkCoin>,
         targetAmount: Long,
         dustThreshold: Long,
+        maxInputsWeightUnits: Int? = null,
     ): List<ArkCoin>? {
         availableCoins.forEach { coin ->
             if (coin.txOut.amount.sat == targetAmount) return listOf(coin)
@@ -200,6 +201,12 @@ class DefaultCoinSelector : CoinSelector {
         for (coinIndex in availableCoins.indices step 2) {
             val coin1 = availableCoins[coinIndex]
             val coin2 = availableCoins[coinIndex + 1]
+
+            val totalWeight = ArkTxWeightEstimator.getInputWeightUnits(coin1) + ArkTxWeightEstimator.getInputWeightUnits(coin2)
+            if (maxInputsWeightUnits != null && totalWeight > maxInputsWeightUnits) {
+                return null
+            }
+
             val totalAmount = coin1.txOut.amount.sat + coin2.txOut.amount.sat
             val change = totalAmount - targetAmount
             if (change == 0L || change >= dustThreshold) return listOf(coin1, coin2)
@@ -210,6 +217,14 @@ class DefaultCoinSelector : CoinSelector {
             val coin1 = availableCoins[coinIndex]
             val coin2 = availableCoins[coinIndex + 1]
             val coin3 = availableCoins[coinIndex + 2]
+
+            val totalWeight =
+                ArkTxWeightEstimator.getInputWeightUnits(coin1) + ArkTxWeightEstimator.getInputWeightUnits(coin2) +
+                    ArkTxWeightEstimator.getInputWeightUnits(coin3)
+            if (maxInputsWeightUnits != null && totalWeight > maxInputsWeightUnits) {
+                return null
+            }
+
             val totalAmount = coin1.txOut.amount.sat + coin2.txOut.amount.sat + coin3.txOut.amount.sat
             val change = totalAmount - targetAmount
             if (change == 0L || change >= dustThreshold) return listOf(coin1, coin2, coin3)
