@@ -99,9 +99,12 @@ class DefaultCoinSelector : CoinSelector {
                             cappedWu += wu
                         }
                     }
-                if (cappedCoins.sumOf { coin -> coin.txOut.amount.sat } < targetAmount) {
+
+                val selectedAmount = cappedCoins.sumOf { coin -> coin.txOut.amount.sat }
+                if (selectedAmount < targetAmount) {
                     throw TooManyInputsException(maxInputsWeightUnits)
                 }
+
                 return cappedCoins
             }
 
@@ -122,7 +125,7 @@ class DefaultCoinSelector : CoinSelector {
         val availableCoins = availableCoins.filterNot { coin -> coin.isUnrolled }
 
         if (assetRequirements.isEmpty()) {
-            return select(availableCoins, targetAmount, dustThreshold, currentSubDustOutputs, maxOpReturnOutputs)
+            return select(availableCoins, targetAmount, dustThreshold, currentSubDustOutputs, maxOpReturnOutputs, maxInputsWeightUnits)
         }
 
         var btcFromAssetCoins = 0L
