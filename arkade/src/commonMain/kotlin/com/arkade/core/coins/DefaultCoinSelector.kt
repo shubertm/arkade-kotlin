@@ -189,8 +189,9 @@ class DefaultCoinSelector : CoinSelector {
             }
 
         val remainingBtc = targetAmount - btcFromAssetCoins
+        val change = btcFromAssetCoins - targetAmount
 
-        if (remainingBtc <= 0) return selectedCoins
+        if (remainingBtc <= 0 && (change == 0L || change >= dustThreshold)) return selectedCoins
 
         val remainingCoins = availableCoins.filterNot { coin -> selectedCoins.contains(coin) }
 
