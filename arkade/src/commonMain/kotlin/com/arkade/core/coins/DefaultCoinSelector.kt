@@ -163,7 +163,7 @@ class DefaultCoinSelector : CoinSelector {
                                     removedCoin.assets?.map { asset -> asset.id }?.contains(assetReq.assetId.toString()) == true
                                 }
                                 add(coin)
-                                assetTotal = coin.txOut.amount.sat
+                                assetTotal = assetAmount
                                 btcFromAssetCoins = coin.txOut.amount.sat
                                 usedWu = coinWu
                                 return@checkAssetCoins
