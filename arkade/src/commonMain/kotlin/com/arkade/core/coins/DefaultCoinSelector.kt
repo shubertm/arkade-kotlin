@@ -78,6 +78,7 @@ class DefaultCoinSelector : CoinSelector {
                 if (maxInputsWeightUnits != null && (usedWu + extraWu) > maxInputsWeightUnits) {
                     return@forEach
                 }
+
                 val newChange = finalChange + coin.txOut.amount.sat
                 if (newChange >= dustThreshold) {
                     val selectedCoins = selectedCoins + coin
@@ -86,6 +87,7 @@ class DefaultCoinSelector : CoinSelector {
             }
 
             val betterSelection = tryFindBetterSelection(availableCoins, targetAmount, dustThreshold, maxInputsWeightUnits)
+
             if (betterSelection != null) return betterSelection
 
             if (maxInputsWeightUnits != null) {
@@ -230,6 +232,11 @@ class DefaultCoinSelector : CoinSelector {
 
         for (coinIndex in availableCoins.indices step 2) {
             val coin1 = availableCoins[coinIndex]
+
+            val nextCoinIndex = coinIndex + 1
+            val lastIndex = availableCoins.lastIndex
+            if (nextCoinIndex > lastIndex) break
+
             val coin2 = availableCoins[coinIndex + 1]
 
             val totalWeight = ArkTxWeightEstimator.getInputWeightUnits(coin1) + ArkTxWeightEstimator.getInputWeightUnits(coin2)
@@ -245,8 +252,16 @@ class DefaultCoinSelector : CoinSelector {
         for (coinIndex in availableCoins.indices step 3) {
             if (coinIndex >= 10) break
             val coin1 = availableCoins[coinIndex]
-            val coin2 = availableCoins[coinIndex + 1]
-            val coin3 = availableCoins[coinIndex + 2]
+
+            val lastIndex = availableCoins.lastIndex
+
+            val nextCoinIndex = coinIndex + 1
+            if (nextCoinIndex > lastIndex) break
+            val coin2 = availableCoins[nextCoinIndex]
+
+            val thirdCoinIndex = nextCoinIndex + 1
+            if (thirdCoinIndex > lastIndex) break
+            val coin3 = availableCoins[thirdCoinIndex]
 
             val totalWeight =
                 ArkTxWeightEstimator.getInputWeightUnits(coin1) + ArkTxWeightEstimator.getInputWeightUnits(coin2) +
