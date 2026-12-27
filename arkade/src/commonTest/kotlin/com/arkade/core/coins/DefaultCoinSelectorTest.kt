@@ -66,7 +66,19 @@ class DefaultCoinSelectorTest {
                     .txOut.amount.sat,
             )
 
-            coins = listOf(createCoin(5000L), createCoin(5000L))
+            coins = listOf(createCoin(6000L), createCoin(5000L))
+
+            selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0, maxInputsWeightUnits = 1 * COIN_WU)
+
+            assertEquals(1, selectedCoins.size)
+            assertEquals(
+                targetAmount,
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat,
+            )
+
+            coins = listOf(createCoin(15000L), createCoin(6000L), createCoin(1000L), createCoin(1000L), createCoin(5000L))
 
             selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0, maxInputsWeightUnits = 1 * COIN_WU)
 

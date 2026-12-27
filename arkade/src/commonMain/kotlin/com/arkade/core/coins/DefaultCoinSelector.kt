@@ -57,9 +57,8 @@ class DefaultCoinSelector : CoinSelector {
                         }
                     }
 
-                    if (maxInputsWeightUnits != null && (usedWu + coinWu) > maxInputsWeightUnits) {
-                        if (currentTotalAmount >= targetAmount) return@forEach
-                        throw TooManyInputsException(maxInputsWeightUnits)
+                    if (maxInputsWeightUnits != null && usedWu + coinWu > maxInputsWeightUnits && currentTotalAmount >= targetAmount) {
+                        return@forEach
                     }
 
                     add(coin)
@@ -112,6 +111,11 @@ class DefaultCoinSelector : CoinSelector {
 
             return availableCoins
         }
+
+        if (maxInputsWeightUnits != null && usedWu > maxInputsWeightUnits) {
+            throw TooManyInputsException(maxInputsWeightUnits)
+        }
+
         return selectedCoins
     }
 
