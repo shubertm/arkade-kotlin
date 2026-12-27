@@ -34,10 +34,6 @@ class DefaultCoinSelector : CoinSelector {
                     val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
 
                     if (coin.txOut.amount.sat >= targetAmount) {
-                        if (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits) {
-                            throw TooManyInputsException(maxInputsWeightUnits)
-                        }
-
                         clear()
                         add(coin)
                         currentTotalAmount = coin.txOut.amount.sat
