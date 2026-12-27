@@ -23,10 +23,10 @@ object ArkTxWeightEstimator {
 
     private fun ScriptWitness.weight(): Int {
         if (isNull()) return 0
-        var bytes = stack.size.compactSizeLength()
-        for (item in stack) {
-            bytes += item.size().compactSizeLength() + item.size()
-        }
+        val bytes =
+            stack.fold(0) { bytes, item ->
+                bytes + item.size().compactSizeLength() + item.size()
+            }
         // 1 WU per byte
         return bytes * 1
     }
