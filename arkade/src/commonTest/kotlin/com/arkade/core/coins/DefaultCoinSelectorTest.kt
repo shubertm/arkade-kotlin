@@ -6,6 +6,7 @@ import com.arkade.core.assets.AssetRequirement
 import com.arkade.core.bitcoin.Network
 import com.arkade.core.contracts.ArkContract
 import com.arkade.core.contracts.ArkPaymentContract
+import com.arkade.core.fees.ArkTxWeightEstimator
 import com.arkade.core.secureRandom
 import com.arkade.core.taproot.taprootDescriptor
 import com.arkade.core.toXOnlyPubKey
@@ -666,6 +667,57 @@ class DefaultCoinSelectorTest {
                     ?.amount
                     ?.longValue(),
             )
+        }
+    }
+
+    @Test
+    fun should_throw_too_many_inputs_exception_when_single_asset_coin_exceeds_weight_budget() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val coin = createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 100.toBigDecimal())))
+            val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+
+            val requirements = listOf(AssetRequirement(assetId, 50))
+
+            assertFailsWith<TooManyInputsException> {
+                coinSelector.select(
+                    availableCoins = listOf(coin),
+                    targetAmount = 2000L,
+                    assetRequirements = requirements,
+                    dustThreshold = DUST_THRESHOLD,
+                    currentSubDustOutputs = 0,
+                    maxInputsWeightUnits = coinWu - 1,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun should_check_weight_of_retained_coins_across_distinct_asset_requirements() {
+        runTest {
+            val assetIdA = AssetId.create(sha256(secureRandom()), 0)
+            val assetIdB = AssetId.create(sha256(secureRandom()), 1)
+
+            val coinA = createCoinWithAssets(1000, listOf(Asset(assetIdA.toString(), 100.toBigDecimal())))
+            val coinB = createCoinWithAssets(1000, listOf(Asset(assetIdB.toString(), 100.toBigDecimal())))
+
+            val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coinA)
+            val requirements =
+                listOf(
+                    AssetRequirement(assetIdA, 50),
+                    AssetRequirement(assetIdB, 50),
+                )
+
+            assertFailsWith<TooManyInputsException> {
+                coinSelector.select(
+                    availableCoins = listOf(coinA, coinB),
+                    targetAmount = 1000L,
+                    assetRequirements = requirements,
+                    dustThreshold = DUST_THRESHOLD,
+                    currentSubDustOutputs = 0,
+                    maxInputsWeightUnits = coinWu,
+                )
+            }
         }
     }
 

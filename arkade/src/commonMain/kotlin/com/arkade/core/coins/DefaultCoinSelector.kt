@@ -203,9 +203,16 @@ class DefaultCoinSelector : CoinSelector {
                                         removedCoin.assets?.map { asset -> asset.id }?.contains(assetReq.assetId.toString()) == true
                                     }
                                     candidateCoins.add(coin)
-                                    assetTotal = alreadySelectedAssetTotal + assetAmount
-                                    btcFromAsset = coin.txOut.amount.sat
-                                    candidateUsedWu = coinWu
+                                    assetTotal = alreadySelectedAssetTotal +
+                                        candidateCoins.sumOf { c ->
+                                            c.assets
+                                                ?.filter { asset ->
+                                                    asset.id == assetReq.assetId.toString()
+                                                }?.sumOf { asset -> asset.amount.longValue() }
+                                                ?: 0L
+                                        }
+                                    btcFromAsset = candidateCoins.sumOf { it.txOut.amount.sat }
+                                    candidateUsedWu = candidateCoins.sumOf { ArkTxWeightEstimator.getInputWeightUnits(it) }
                                     return@checkAssetCoins
                                 }
 
