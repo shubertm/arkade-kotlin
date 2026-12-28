@@ -495,6 +495,58 @@ class DefaultCoinSelectorTest {
         }
     }
 
+    @Test
+    fun should_select_an_asset_that_satisfy_requirements_from_among_similar_assets_with_different_amount() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val assetId1 = AssetId.create(sha256(secureRandom()), 0)
+            val assetId2 = AssetId.create(sha256(secureRandom()), 0)
+
+            val coins =
+                listOf(
+                    createCoinWithAssets(
+                        2000,
+                        listOf(
+                            Asset(assetId.toString(), 10.toBigDecimal()),
+                        ),
+                    ),
+                    createCoinWithAssets(
+                        4000,
+                        listOf(
+                            Asset(assetId.toString(), 20.toBigDecimal()),
+                        ),
+                    ),
+                    createCoinWithAssets(
+                        2000,
+                        listOf(
+                            Asset(assetId.toString(), 100.toBigDecimal()),
+                        ),
+                    ),
+                )
+
+            val requirements = listOf(AssetRequirement(assetId, 50))
+            val targetAmount = 2000L
+
+            val selectedCoins =
+                coinSelector.select(
+                    coins,
+                    targetAmount,
+                    requirements,
+                    DUST_THRESHOLD,
+                    0,
+                    maxInputsWeightUnits = 1 * COIN_WU,
+                )
+
+            assertEquals(1, selectedCoins.size)
+            assertEquals(
+                targetAmount,
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat,
+            )
+        }
+    }
+
     private fun createCoin(amount: Long): ArkCoin {
         val contract = makeContract() as ArkPaymentContract
         val outpoint = OutPoint(TxId(sha256(secureRandom())), 0)

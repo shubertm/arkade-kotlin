@@ -162,7 +162,7 @@ class DefaultCoinSelector : CoinSelector {
                             if (assetTotal >= assetReq.amount) return@forEach
 
                             if (maxInputsWeightUnits != null && usedWu + coinWu > maxInputsWeightUnits) {
-                                throw TooManyInputsException(maxInputsWeightUnits)
+                                return@forEach
                             }
 
                             add(coin)
@@ -180,6 +180,10 @@ class DefaultCoinSelector : CoinSelector {
 
         val remainingBtc = targetAmount - btcFromAssetCoins
         val change = btcFromAssetCoins - targetAmount
+
+        if (maxInputsWeightUnits != null && usedWu > maxInputsWeightUnits) {
+            throw TooManyInputsException(maxInputsWeightUnits)
+        }
 
         if (remainingBtc <= 0 && (change == 0L || change >= dustThreshold)) return selectedCoins
 
