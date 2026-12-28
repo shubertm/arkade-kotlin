@@ -14,17 +14,23 @@ object ArkTxWeightEstimator {
         val scriptSize = coin.spendingScriptPath.script.size
         val controlBlockSize = coin.spendingScriptPath.control.size
         val signatureCount = coin.getNumberOfRequiredSignatures()
-        var witnessWu = 1 + signatureCount * (1 + 64) + 1 + scriptSize + 1 + controlBlockSize
+
+        var witnessWu =
+            signatureCount.compactSizeLength() + signatureCount * (1 + 64) +
+                scriptSize.compactSizeLength() + scriptSize +
+                controlBlockSize.compactSizeLength() + controlBlockSize
+
         if (coin.spendingConditionWitness != null) {
-            witnessWu += coin.spendingConditionWitness.weight()
+            witnessWu += coin.spendingConditionWitness.weight() - 1
         }
+
         return INPUT_NON_WITNESS_WU + witnessWu
     }
 
     private fun ScriptWitness.weight(): Int {
         if (isNull()) return 0
         val bytes =
-            stack.fold(0) { bytes, item ->
+            stack.fold(stack.size.compactSizeLength()) { bytes, item ->
                 bytes + item.size().compactSizeLength() + item.size()
             }
         // 1 WU per byte
