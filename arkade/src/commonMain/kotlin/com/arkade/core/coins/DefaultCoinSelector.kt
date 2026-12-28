@@ -86,14 +86,19 @@ class DefaultCoinSelector : CoinSelector {
             if (betterSelection != null) return betterSelection
 
             if (maxInputsWeightUnits != null) {
-                return selectByMaxWeight(availableCoins, targetAmount, maxInputsWeightUnits)
+                return selectByMaxWeight(availableCoins, targetAmount, maxInputsWeightUnits, dustThreshold, canAddSubDustChange)
+            }
+
+            val fallbackChange = availableCoins.sumOf { coin -> coin.txOut.amount.sat } - targetAmount
+            if (fallbackChange in 1..<dustThreshold) {
+                throw Exception("Not enough funds to create transaction: $targetAmount")
             }
 
             return availableCoins
         }
 
         if (maxInputsWeightUnits != null && usedWu > maxInputsWeightUnits) {
-            return selectByMaxWeight(availableCoins, targetAmount, maxInputsWeightUnits)
+            return selectByMaxWeight(availableCoins, targetAmount, maxInputsWeightUnits, dustThreshold, canAddSubDustChange)
         }
 
         return selectedCoins
@@ -131,6 +136,7 @@ class DefaultCoinSelector : CoinSelector {
                             }
 
                     var assetTotal = 0L
+                    var budgetExhausted = false
 
                     run checkAssetCoins@{
                         assetCoins.forEach { coin ->
@@ -148,7 +154,10 @@ class DefaultCoinSelector : CoinSelector {
                             val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
 
                             if (assetAmount != null && assetAmount >= assetReq.amount) {
-                                if (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits) return@forEach
+                                if (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits) {
+                                    budgetExhausted = true
+                                    return@forEach
+                                }
                                 removeAll { removedCoin ->
                                     removedCoin.assets?.map { asset -> asset.id }?.contains(assetReq.assetId.toString()) == true
                                 }
@@ -162,6 +171,7 @@ class DefaultCoinSelector : CoinSelector {
                             if (assetTotal >= assetReq.amount) return@forEach
 
                             if (maxInputsWeightUnits != null && usedWu + coinWu > maxInputsWeightUnits) {
+                                budgetExhausted = true
                                 return@forEach
                             }
 
@@ -173,6 +183,18 @@ class DefaultCoinSelector : CoinSelector {
                     }
 
                     if (assetTotal < assetReq.amount) {
+                        val totalAvailableAsset =
+                            availableCoins.sumOf { coin ->
+                                coin.assets
+                                    ?.filter { asset -> asset.id == assetReq.assetId.toString() }
+                                    ?.sumOf { asset -> asset.amount.longValue() }
+                                    ?: 0L
+                            }
+
+                        if (maxInputsWeightUnits != null && (budgetExhausted || totalAvailableAsset >= assetReq.amount)) {
+                            throw TooManyInputsException(maxInputsWeightUnits)
+                        }
+
                         throw Exception("Not enough ${assetReq.assetId} funds: have $assetTotal, need ${assetReq.amount}")
                     }
                 }
@@ -274,6 +296,8 @@ class DefaultCoinSelector : CoinSelector {
         availableCoins: List<ArkCoin>,
         targetAmount: Long,
         maxInputsWeightUnits: Int,
+        dustThreshold: Long = 0L,
+        canAddSubDustChange: Boolean = true,
     ): List<ArkCoin> {
         var cappedWu = 0L
         val cappedCoins =
@@ -289,6 +313,11 @@ class DefaultCoinSelector : CoinSelector {
         val selectedAmount = cappedCoins.sumOf { coin -> coin.txOut.amount.sat }
         if (selectedAmount < targetAmount) {
             throw TooManyInputsException(maxInputsWeightUnits)
+        }
+
+        val change = selectedAmount - targetAmount
+        if (change in 1..<dustThreshold && !canAddSubDustChange) {
+            throw Exception("Not enough funds to create transaction: $targetAmount")
         }
 
         return cappedCoins

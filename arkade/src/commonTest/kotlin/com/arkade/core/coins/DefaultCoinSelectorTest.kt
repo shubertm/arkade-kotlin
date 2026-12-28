@@ -116,14 +116,11 @@ class DefaultCoinSelectorTest {
             val targetAmount = 5000L
             val dustAmount = 546L
 
-            val selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 1, 1, maxInputsWeightUnits = 1 * COIN_WU)
-
-            assertEquals(1, selectedCoins.size)
-            assertTrue {
-                selectedCoins
-                    .first()
-                    .txOut.amount.sat > targetAmount
-            }
+            val throwable =
+                assertFails {
+                    coinSelector.select(coins, targetAmount, dustAmount, 1, 1, maxInputsWeightUnits = 1 * COIN_WU)
+                }
+            assertEquals("Not enough funds to create transaction: $targetAmount", throwable.message)
         }
     }
 
@@ -445,7 +442,7 @@ class DefaultCoinSelectorTest {
     }
 
     @Test
-    fun should_select_an_asset_that_satisfy_requirements_from_among_similar_assets_with_different_amounts() {
+    fun should_select_an_asset_coin_that_satisfy_requirements_from_among_similar_assets_with_different_amounts() {
         runTest {
             val assetId = AssetId.create(sha256(secureRandom()), 0)
             val assetId1 = AssetId.create(sha256(secureRandom()), 0)
@@ -496,11 +493,9 @@ class DefaultCoinSelectorTest {
     }
 
     @Test
-    fun should_select_an_asset_that_satisfy_requirements_from_among_similar_assets_with_different_amount() {
+    fun should_select_an_asset_coin_that_satisfy_requirements_from_among_coins_with_similar_assets_with_different_amount() {
         runTest {
             val assetId = AssetId.create(sha256(secureRandom()), 0)
-            val assetId1 = AssetId.create(sha256(secureRandom()), 0)
-            val assetId2 = AssetId.create(sha256(secureRandom()), 0)
 
             val coins =
                 listOf(
@@ -539,11 +534,83 @@ class DefaultCoinSelectorTest {
 
             assertEquals(1, selectedCoins.size)
             assertEquals(
-                targetAmount,
+                100L,
                 selectedCoins
                     .first()
-                    .txOut.amount.sat,
+                    .assets
+                    ?.first()
+                    ?.amount
+                    ?.longValue(),
             )
+        }
+    }
+
+    @Test
+    fun should_reject_fallback_selections_that_produce_forbidden_sub_dust_change() {
+        runTest {
+            val coins = List(6) { createCoin(600L) }
+            val targetAmount = 3500L
+            val dustAmount = 1000L
+
+            val throwable =
+                assertFails {
+                    coinSelector.select(
+                        availableCoins = coins,
+                        targetAmount = targetAmount,
+                        dustThreshold = dustAmount,
+                        currentSubDustOutputs = 0,
+                        maxOpReturnOutputs = 0,
+                    )
+                }
+            assertEquals("Not enough funds to create transaction: $targetAmount", throwable.message)
+        }
+    }
+
+    @Test
+    fun should_reject_capped_fallback_selections_that_produce_forbidden_sub_dust_change() {
+        runTest {
+            val coins = List(6) { createCoin(600L) }
+            val targetAmount = 3500L
+            val dustAmount = 1000L
+
+            val throwable =
+                assertFails {
+                    coinSelector.select(
+                        availableCoins = coins,
+                        targetAmount = targetAmount,
+                        dustThreshold = dustAmount,
+                        currentSubDustOutputs = 0,
+                        maxOpReturnOutputs = 0,
+                        maxInputsWeightUnits = 6 * COIN_WU,
+                    )
+                }
+            assertEquals("Not enough funds to create transaction: $targetAmount", throwable.message)
+        }
+    }
+
+    @Test
+    fun should_throw_too_many_inputs_exception_when_weight_limit_prevents_selecting_sufficient_assets() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val coins =
+                listOf(
+                    createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 20.toBigDecimal()))),
+                    createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 30.toBigDecimal()))),
+                )
+
+            val requirements = listOf(AssetRequirement(assetId, 50))
+            val targetAmount = 2000L
+
+            assertFailsWith<TooManyInputsException> {
+                coinSelector.select(
+                    availableCoins = coins,
+                    targetAmount = targetAmount,
+                    assetRequirements = requirements,
+                    dustThreshold = DUST_THRESHOLD,
+                    currentSubDustOutputs = 0,
+                    maxInputsWeightUnits = 1 * COIN_WU,
+                )
+            }
         }
     }
 
