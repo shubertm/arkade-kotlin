@@ -152,6 +152,29 @@ class DefaultCoinSelectorTest {
     }
 
     @Test
+    fun should_select_greedily_with_respect_to_weight() {
+        runTest {
+            val coins =
+                listOf(
+                    createCoin(2000),
+                    createCoin(1500),
+                    createCoin(3000),
+                    createCoin(4000),
+                )
+            val targetAmount = 7000L
+            val dustAmount = 546L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0, maxInputsWeightUnits = 2 * COIN_WU)
+
+            assertEquals(2, selectedCoins.size)
+            assertEquals(
+                targetAmount,
+                selectedCoins.sumOf { coin -> coin.txOut.amount.sat },
+            )
+        }
+    }
+
+    @Test
     fun should_throw_when_balance_is_not_sufficient() {
         runTest {
             val coins = listOf(createCoin(3000), createCoin(2000))
@@ -418,6 +441,57 @@ class DefaultCoinSelectorTest {
             assertFailsWith<TooManyInputsException> {
                 coinSelector.select(coins, targetAmount, requirements, DUST_THRESHOLD, 0, maxInputsWeightUnits = 1 * COIN_WU)
             }
+        }
+    }
+
+    @Test
+    fun should_select_an_asset_that_satisfy_requirements_from_among_similar_assets_with_different_amounts() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val assetId1 = AssetId.create(sha256(secureRandom()), 0)
+
+            val coins =
+                listOf(
+                    createCoinWithAssets(
+                        2000,
+                        listOf(
+                            Asset(assetId.toString(), 10.toBigDecimal()),
+                            Asset(assetId.toString(), 20.toBigDecimal()),
+                            Asset(assetId.toString(), 100.toBigDecimal()),
+                            Asset(assetId1.toString(), 100.toBigDecimal()),
+                        ),
+                    ),
+                    createCoinWithAssets(
+                        4000,
+                        listOf(
+                            Asset(assetId.toString(), 400.toBigDecimal()),
+                            Asset(assetId.toString(), 200.toBigDecimal()),
+                            Asset(assetId1.toString(), 100.toBigDecimal()),
+                            Asset(assetId1.toString(), 100.toBigDecimal()),
+                        ),
+                    ),
+                )
+
+            val requirements = listOf(AssetRequirement(assetId, 50))
+            val targetAmount = 2000L
+
+            val selectedCoins =
+                coinSelector.select(
+                    coins,
+                    targetAmount,
+                    requirements,
+                    DUST_THRESHOLD,
+                    0,
+                    maxInputsWeightUnits = 1 * COIN_WU,
+                )
+
+            assertEquals(1, selectedCoins.size)
+            assertEquals(
+                targetAmount,
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat,
+            )
         }
     }
 

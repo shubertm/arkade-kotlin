@@ -86,30 +86,14 @@ class DefaultCoinSelector : CoinSelector {
             if (betterSelection != null) return betterSelection
 
             if (maxInputsWeightUnits != null) {
-                var cappedWu = 0L
-                val cappedCoins =
-                    buildList {
-                        availableCoins.sortedByDescending { coin -> coin.txOut.amount.sat }.forEach { coin ->
-                            val wu = ArkTxWeightEstimator.getInputWeightUnits(coin)
-                            if (cappedWu + wu > maxInputsWeightUnits) return@forEach
-                            add(coin)
-                            cappedWu += wu
-                        }
-                    }
-
-                val selectedAmount = cappedCoins.sumOf { coin -> coin.txOut.amount.sat }
-                if (selectedAmount < targetAmount) {
-                    throw TooManyInputsException(maxInputsWeightUnits)
-                }
-
-                return cappedCoins
+                return selectByMaxWeight(availableCoins, targetAmount, maxInputsWeightUnits)
             }
 
             return availableCoins
         }
 
         if (maxInputsWeightUnits != null && usedWu > maxInputsWeightUnits) {
-            throw TooManyInputsException(maxInputsWeightUnits)
+            return selectByMaxWeight(availableCoins, targetAmount, maxInputsWeightUnits)
         }
 
         return selectedCoins
@@ -152,10 +136,14 @@ class DefaultCoinSelector : CoinSelector {
                         assetCoins.forEach { coin ->
                             val assetAmount =
                                 coin.assets
-                                    ?.first { asset ->
-                                        asset.id == assetReq.assetId.toString()
+                                    ?.find { asset ->
+                                        asset.id == assetReq.assetId.toString() && asset.amount >= assetReq.amount
                                     }?.amount
                                     ?.longValue()
+                                    ?: coin.assets
+                                        ?.find { asset -> asset.id == assetReq.assetId.toString() }
+                                        ?.amount
+                                        ?.longValue()
 
                             val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
 
@@ -276,5 +264,29 @@ class DefaultCoinSelector : CoinSelector {
         }
 
         return null
+    }
+
+    private fun selectByMaxWeight(
+        availableCoins: List<ArkCoin>,
+        targetAmount: Long,
+        maxInputsWeightUnits: Int,
+    ): List<ArkCoin> {
+        var cappedWu = 0L
+        val cappedCoins =
+            buildList {
+                availableCoins.sortedByDescending { coin -> coin.txOut.amount.sat }.forEach { coin ->
+                    val wu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+                    if (cappedWu + wu > maxInputsWeightUnits) return@forEach
+                    add(coin)
+                    cappedWu += wu
+                }
+            }
+
+        val selectedAmount = cappedCoins.sumOf { coin -> coin.txOut.amount.sat }
+        if (selectedAmount < targetAmount) {
+            throw TooManyInputsException(maxInputsWeightUnits)
+        }
+
+        return cappedCoins
     }
 }
