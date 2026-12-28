@@ -39,7 +39,7 @@ class DefaultCoinSelector : CoinSelector {
                         currentTotalAmount = coin.txOut.amount.sat
                         usedWu = coinWu
 
-                        if (currentTotalAmount > targetAmount) {
+                        if (currentTotalAmount > targetAmount || (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits)) {
                             return@forEach
                         } else {
                             return@buildList
