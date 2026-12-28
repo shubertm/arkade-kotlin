@@ -614,6 +614,126 @@ class DefaultCoinSelectorTest {
         }
     }
 
+    @Test
+    fun should_select_larger_coin_when_smaller_prefix_exceeds_weight_budget() {
+        runTest {
+            val coins = listOf(createCoin(1000L), createCoin(6000L))
+            val targetAmount = 5000L
+            val dustAmount = 546L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, dustAmount, 0, maxInputsWeightUnits = 1 * COIN_WU)
+
+            assertEquals(1, selectedCoins.size)
+            assertEquals(
+                6000L,
+                selectedCoins
+                    .first()
+                    .txOut.amount.sat,
+            )
+        }
+    }
+
+    @Test
+    fun should_select_larger_asset_coin_when_ascending_prefix_exceeds_weight_budget() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val coins =
+                listOf(
+                    createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 1.toBigDecimal()))),
+                    createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 100.toBigDecimal()))),
+                )
+
+            val requirements = listOf(AssetRequirement(assetId, 50))
+            val targetAmount = 2000L
+
+            val selectedCoins =
+                coinSelector.select(
+                    availableCoins = coins,
+                    targetAmount = targetAmount,
+                    assetRequirements = requirements,
+                    dustThreshold = DUST_THRESHOLD,
+                    currentSubDustOutputs = 0,
+                    maxInputsWeightUnits = 1 * COIN_WU,
+                )
+
+            assertEquals(1, selectedCoins.size)
+            assertEquals(
+                100L,
+                selectedCoins
+                    .first()
+                    .assets
+                    ?.first()
+                    ?.amount
+                    ?.longValue(),
+            )
+        }
+    }
+
+    @Test
+    fun should_credit_assets_already_present_in_selected_coins() {
+        runTest {
+            val assetIdA = AssetId.create(sha256(secureRandom()), 0)
+            val assetIdB = AssetId.create(sha256(secureRandom()), 1)
+
+            val coins =
+                listOf(
+                    createCoinWithAssets(
+                        2000,
+                        listOf(
+                            Asset(assetIdA.toString(), 100.toBigDecimal()),
+                            Asset(assetIdB.toString(), 100.toBigDecimal()),
+                        ),
+                    ),
+                )
+
+            val requirements =
+                listOf(
+                    AssetRequirement(assetIdA, 50),
+                    AssetRequirement(assetIdB, 50),
+                )
+
+            val selectedCoins =
+                coinSelector.select(
+                    availableCoins = coins,
+                    targetAmount = 2000L,
+                    assetRequirements = requirements,
+                    dustThreshold = DUST_THRESHOLD,
+                    currentSubDustOutputs = 0,
+                )
+
+            assertEquals(1, selectedCoins.size)
+        }
+    }
+
+    @Test
+    fun should_resolve_sub_dust_change_by_funding_additional_btc_coins_for_asset_selection() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val assetCoin = createCoinWithAssets(5000, listOf(Asset(assetId.toString(), 100.toBigDecimal())))
+            val btcCoin = createCoin(3000)
+
+            val coins = listOf(assetCoin, btcCoin)
+            val requirements = listOf(AssetRequirement(assetId, 50))
+            val targetAmount = 4800L
+            val dustThreshold = 546L
+
+            val selectedCoins =
+                coinSelector.select(
+                    availableCoins = coins,
+                    targetAmount = targetAmount,
+                    assetRequirements = requirements,
+                    dustThreshold = dustThreshold,
+                    currentSubDustOutputs = 0,
+                    maxOpReturnOutputs = 0,
+                )
+
+            assertEquals(2, selectedCoins.size)
+            val totalAmount = selectedCoins.sumOf { it.txOut.amount.sat }
+            val change = totalAmount - targetAmount
+            assertTrue(change >= dustThreshold)
+        }
+    }
+
     private fun createCoin(amount: Long): ArkCoin {
         val contract = makeContract() as ArkPaymentContract
         val outpoint = OutPoint(TxId(sha256(secureRandom())), 0)

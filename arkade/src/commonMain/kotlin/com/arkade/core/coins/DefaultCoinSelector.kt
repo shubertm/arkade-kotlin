@@ -97,8 +97,12 @@ class DefaultCoinSelector : CoinSelector {
             return availableCoins
         }
 
-        if (maxInputsWeightUnits != null && usedWu > maxInputsWeightUnits) {
+        if (maxInputsWeightUnits != null && (usedWu > maxInputsWeightUnits || currentTotalAmount < targetAmount)) {
             return selectByMaxWeight(availableCoins, targetAmount, maxInputsWeightUnits, dustThreshold, canAddSubDustChange)
+        }
+
+        if (currentTotalAmount < targetAmount) {
+            throw Exception("Not enough funds to create transaction: $targetAmount")
         }
 
         return selectedCoins
@@ -125,64 +129,118 @@ class DefaultCoinSelector : CoinSelector {
         val selectedCoins =
             buildList {
                 assetRequirements.forEach { assetReq ->
-                    val assetCoins =
-                        availableCoins
+                    val alreadySelectedAssetTotal =
+                        this.sumOf { coin: ArkCoin ->
+                            coin.assets
+                                ?.find { asset -> asset.id == assetReq.assetId.toString() }
+                                ?.amount
+                                ?.longValue()
+                                ?: 0L
+                        }
+
+                    if (alreadySelectedAssetTotal >= assetReq.amount) {
+                        return@forEach
+                    }
+
+                    val remainingAssetNeeded = assetReq.amount - alreadySelectedAssetTotal
+
+                    val availableCandidateCoins =
+                        availableCoins.filterNot { coin -> this.contains(coin) }
+
+                    val assetCoinsAscending =
+                        availableCandidateCoins
                             .filter { coin ->
-                                !this.contains(coin) &&
-                                    !coin.assets.isNullOrEmpty() &&
+                                !coin.assets.isNullOrEmpty() &&
                                     coin.assets.any { coinAsset -> coinAsset.id == assetReq.assetId.toString() }
                             }.sortedBy { coin ->
-                                coin.assets?.first { coinAsset -> coinAsset.id == assetReq.assetId.toString() }?.amount
+                                coin.assets
+                                    ?.filter { asset -> asset.id == assetReq.assetId.toString() }
+                                    ?.sumOf { asset -> asset.amount.longValue() }
                             }
 
-                    var assetTotal = 0L
+                    val assetCoinsDescending =
+                        assetCoinsAscending.sortedByDescending { coin ->
+                            coin.assets
+                                ?.filter { asset -> asset.id == assetReq.assetId.toString() }
+                                ?.sumOf { asset -> asset.amount.longValue() }
+                        }
+
+                    var bestAssetTotal = alreadySelectedAssetTotal
+                    var bestBtcFromAsset = 0L
+                    var bestUsedWu = 0
+                    var selectedForAsset: List<ArkCoin>? = null
                     var budgetExhausted = false
 
-                    run checkAssetCoins@{
-                        assetCoins.forEach { coin ->
-                            val assetAmount =
-                                coin.assets
-                                    ?.find { asset ->
-                                        asset.id == assetReq.assetId.toString() && asset.amount >= assetReq.amount
-                                    }?.amount
-                                    ?.longValue()
-                                    ?: coin.assets
-                                        ?.find { asset -> asset.id == assetReq.assetId.toString() }
-                                        ?.amount
-                                        ?.longValue()
+                    val candidateOrderings =
+                        if (maxInputsWeightUnits != null) {
+                            listOf(assetCoinsAscending, assetCoinsDescending)
+                        } else {
+                            listOf(assetCoinsAscending)
+                        }
 
-                            val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+                    for (candidateAssetCoins in candidateOrderings) {
+                        var assetTotal = alreadySelectedAssetTotal
+                        var btcFromAsset = 0L
+                        var candidateUsedWu = 0
+                        val candidateCoins = mutableListOf<ArkCoin>()
 
-                            if (assetAmount != null && assetAmount >= assetReq.amount) {
-                                if (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits) {
+                        run checkAssetCoins@{
+                            candidateAssetCoins.forEach { coin ->
+                                val assetAmount =
+                                    coin.assets
+                                        ?.filter { asset -> asset.id == assetReq.assetId.toString() }
+                                        ?.sumOf { asset -> asset.amount.longValue() }
+                                        ?: 0L
+
+                                val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin)
+
+                                if (assetAmount >= remainingAssetNeeded) {
+                                    if (maxInputsWeightUnits != null && (usedWu + coinWu) > maxInputsWeightUnits) {
+                                        budgetExhausted = true
+                                        return@forEach
+                                    }
+                                    candidateCoins.removeAll { removedCoin ->
+                                        removedCoin.assets?.map { asset -> asset.id }?.contains(assetReq.assetId.toString()) == true
+                                    }
+                                    candidateCoins.add(coin)
+                                    assetTotal = alreadySelectedAssetTotal + assetAmount
+                                    btcFromAsset = coin.txOut.amount.sat
+                                    candidateUsedWu = coinWu
+                                    return@checkAssetCoins
+                                }
+
+                                if (assetTotal >= assetReq.amount) return@forEach
+
+                                if (maxInputsWeightUnits != null && usedWu + candidateUsedWu + coinWu > maxInputsWeightUnits) {
                                     budgetExhausted = true
                                     return@forEach
                                 }
-                                removeAll { removedCoin ->
-                                    removedCoin.assets?.map { asset -> asset.id }?.contains(assetReq.assetId.toString()) == true
-                                }
-                                add(coin)
-                                assetTotal = assetAmount
-                                btcFromAssetCoins = coin.txOut.amount.sat
-                                usedWu = coinWu
-                                return@checkAssetCoins
+
+                                candidateCoins.add(coin)
+                                btcFromAsset += coin.txOut.amount.sat
+                                candidateUsedWu += coinWu
+                                assetTotal += assetAmount
                             }
+                        }
 
-                            if (assetTotal >= assetReq.amount) return@forEach
-
-                            if (maxInputsWeightUnits != null && usedWu + coinWu > maxInputsWeightUnits) {
-                                budgetExhausted = true
-                                return@forEach
+                        if (assetTotal >= assetReq.amount) {
+                            selectedForAsset = candidateCoins
+                            bestAssetTotal = assetTotal
+                            bestBtcFromAsset = btcFromAsset
+                            bestUsedWu = candidateUsedWu
+                            break
+                        } else {
+                            if (assetTotal > bestAssetTotal) {
+                                bestAssetTotal = assetTotal
                             }
-
-                            add(coin)
-                            btcFromAssetCoins += coin.txOut.amount.sat
-                            usedWu += coinWu
-                            assetTotal += assetAmount ?: 0L
                         }
                     }
 
-                    if (assetTotal < assetReq.amount) {
+                    if (selectedForAsset != null) {
+                        addAll(selectedForAsset)
+                        btcFromAssetCoins += bestBtcFromAsset
+                        usedWu += bestUsedWu
+                    } else {
                         val totalAvailableAsset =
                             availableCoins.sumOf { coin ->
                                 coin.assets
@@ -195,25 +253,31 @@ class DefaultCoinSelector : CoinSelector {
                             throw TooManyInputsException(maxInputsWeightUnits)
                         }
 
-                        throw Exception("Not enough ${assetReq.assetId} funds: have $assetTotal, need ${assetReq.amount}")
+                        throw Exception("Not enough ${assetReq.assetId} funds: have $bestAssetTotal, need ${assetReq.amount}")
                     }
                 }
             }
 
         val remainingBtc = targetAmount - btcFromAssetCoins
         val change = btcFromAssetCoins - targetAmount
+        val canAddSubDustChange = currentSubDustOutputs + 1 <= maxOpReturnOutputs
 
         if (maxInputsWeightUnits != null && usedWu > maxInputsWeightUnits) {
             throw TooManyInputsException(maxInputsWeightUnits)
         }
 
-        if (remainingBtc <= 0 && (change == 0L || change >= dustThreshold)) return selectedCoins
+        if (remainingBtc <= 0 && (change == 0L || change >= dustThreshold || canAddSubDustChange)) return selectedCoins
+
+        val neededBtc = if (remainingBtc > 0) remainingBtc else dustThreshold - change
 
         val remainingCoins = availableCoins.filterNot { coin -> selectedCoins.contains(coin) }
 
-        if (remainingCoins.isEmpty() || remainingCoins.sumOf { coin -> coin.txOut.amount.sat } < remainingBtc) {
+        if (remainingCoins.isEmpty() || remainingCoins.sumOf { coin -> coin.txOut.amount.sat } < neededBtc) {
             if (selectedCoins.sumOf { coin -> coin.txOut.amount.sat } >= targetAmount) {
-                return selectedCoins
+                val assetChange = selectedCoins.sumOf { coin -> coin.txOut.amount.sat } - targetAmount
+                if (assetChange == 0L || assetChange >= dustThreshold || canAddSubDustChange) {
+                    return selectedCoins
+                }
             }
 
             throw Exception("Not enough BTC funds to create transaction")
@@ -224,7 +288,7 @@ class DefaultCoinSelector : CoinSelector {
         val selectedRemainingCoins =
             select(
                 remainingCoins,
-                remainingBtc,
+                neededBtc,
                 dustThreshold,
                 currentSubDustOutputs,
                 maxOpReturnOutputs,
@@ -244,18 +308,13 @@ class DefaultCoinSelector : CoinSelector {
             if (coin.txOut.amount.sat == targetAmount) return listOf(coin)
         }
 
-        for (coinIndex in availableCoins.indices step 2) {
-            val coin1 = availableCoins[coinIndex]
-
-            val nextCoinIndex = coinIndex + 1
-            val lastIndex = availableCoins.lastIndex
-            if (nextCoinIndex > lastIndex) break
-
-            val coin2 = availableCoins[coinIndex + 1]
+        for (i in 0..availableCoins.size - 2 step 2) {
+            val coin1 = availableCoins[i]
+            val coin2 = availableCoins[i + 1]
 
             val totalWeight = ArkTxWeightEstimator.getInputWeightUnits(coin1) + ArkTxWeightEstimator.getInputWeightUnits(coin2)
             if (maxInputsWeightUnits != null && totalWeight > maxInputsWeightUnits) {
-                return null
+                continue
             }
 
             val totalAmount = coin1.txOut.amount.sat + coin2.txOut.amount.sat
@@ -263,25 +322,18 @@ class DefaultCoinSelector : CoinSelector {
             if (change == 0L || change >= dustThreshold) return listOf(coin1, coin2)
         }
 
-        for (coinIndex in availableCoins.indices step 3) {
-            if (coinIndex >= 10) break
-            val coin1 = availableCoins[coinIndex]
-
-            val lastIndex = availableCoins.lastIndex
-
-            val nextCoinIndex = coinIndex + 1
-            if (nextCoinIndex > lastIndex) break
-            val coin2 = availableCoins[nextCoinIndex]
-
-            val thirdCoinIndex = nextCoinIndex + 1
-            if (thirdCoinIndex > lastIndex) break
-            val coin3 = availableCoins[thirdCoinIndex]
+        for (i in 0..availableCoins.size - 3 step 3) {
+            if (i >= 9) break
+            val coin1 = availableCoins[i]
+            val coin2 = availableCoins[i + 1]
+            val coin3 = availableCoins[i + 2]
 
             val totalWeight =
-                ArkTxWeightEstimator.getInputWeightUnits(coin1) + ArkTxWeightEstimator.getInputWeightUnits(coin2) +
+                ArkTxWeightEstimator.getInputWeightUnits(coin1) +
+                    ArkTxWeightEstimator.getInputWeightUnits(coin2) +
                     ArkTxWeightEstimator.getInputWeightUnits(coin3)
             if (maxInputsWeightUnits != null && totalWeight > maxInputsWeightUnits) {
-                return null
+                continue
             }
 
             val totalAmount = coin1.txOut.amount.sat + coin2.txOut.amount.sat + coin3.txOut.amount.sat

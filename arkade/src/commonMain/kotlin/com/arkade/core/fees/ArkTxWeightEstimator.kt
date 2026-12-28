@@ -5,7 +5,6 @@ import com.arkade.core.coins.ArkCoin
 import fr.acinq.bitcoin.OP_CHECKSIG
 import fr.acinq.bitcoin.OP_CHECKSIGVERIFY
 import fr.acinq.bitcoin.Script
-import fr.acinq.bitcoin.ScriptWitness
 
 object ArkTxWeightEstimator {
     const val INPUT_NON_WITNESS_WU = 41 * 4
@@ -15,26 +14,23 @@ object ArkTxWeightEstimator {
         val controlBlockSize = coin.spendingScriptPath.control.size
         val signatureCount = coin.getNumberOfRequiredSignatures()
 
+        val additionalWitnessItemsCount = coin.spendingConditionWitness?.stack?.size ?: 0
+        val totalWitnessItems = signatureCount + additionalWitnessItemsCount + 2
+
         var witnessWu =
-            signatureCount.compactSizeLength() + signatureCount * (1 + 64) +
+            totalWitnessItems.compactSizeLength() +
+                signatureCount * (1 + 64) +
                 scriptSize.compactSizeLength() + scriptSize +
                 controlBlockSize.compactSizeLength() + controlBlockSize
 
         if (coin.spendingConditionWitness != null) {
-            witnessWu += coin.spendingConditionWitness.weight() - 1
+            witnessWu +=
+                coin.spendingConditionWitness.stack.sumOf { item ->
+                    item.size().compactSizeLength() + item.size()
+                }
         }
 
         return INPUT_NON_WITNESS_WU + witnessWu
-    }
-
-    private fun ScriptWitness.weight(): Int {
-        if (isNull()) return 0
-        val bytes =
-            stack.fold(stack.size.compactSizeLength()) { bytes, item ->
-                bytes + item.size().compactSizeLength() + item.size()
-            }
-        // 1 WU per byte
-        return bytes * 1
     }
 
     private fun ArkCoin.getNumberOfRequiredSignatures(): Int =
