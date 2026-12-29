@@ -754,6 +754,27 @@ class DefaultCoinSelectorTest {
     }
 
     @Test
+    fun should_handle_incomplete_pair_and_triple_groups_without_out_of_bounds() {
+        runTest {
+            val coins = listOf(createCoin(600L), createCoin(600L))
+            val targetAmount = 700L
+            val dustAmount = 546L
+
+            val selectedCoins =
+                coinSelector.select(
+                    availableCoins = coins,
+                    targetAmount = targetAmount,
+                    dustThreshold = dustAmount,
+                    currentSubDustOutputs = 0,
+                    maxOpReturnOutputs = 1,
+                )
+
+            assertEquals(2, selectedCoins.size)
+            assertEquals(1200L, selectedCoins.sumOf { it.txOut.amount.sat })
+        }
+    }
+
+    @Test
     fun should_credit_assets_already_present_in_selected_coins() {
         runTest {
             val assetIdA = AssetId.create(sha256(secureRandom()), 0)
