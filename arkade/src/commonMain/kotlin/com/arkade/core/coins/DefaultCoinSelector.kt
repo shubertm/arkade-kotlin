@@ -243,6 +243,30 @@ class DefaultCoinSelector : CoinSelector {
                         }
                     }
 
+                    if (selectedForAsset == null && maxInputsWeightUnits != null) {
+                        val availableWeightBudget = maxInputsWeightUnits - usedWu
+                        val subsetMatch: List<ArkCoin>? =
+                            findBudgetFeasibleAssetSubset(
+                                availableCandidateCoins,
+                                assetReq.assetId.toString(),
+                                remainingAssetNeeded,
+                                availableWeightBudget,
+                            )
+                        if (subsetMatch != null) {
+                            selectedForAsset = subsetMatch
+                            bestAssetTotal = alreadySelectedAssetTotal +
+                                subsetMatch.sumOf { coin: ArkCoin ->
+                                    coin.assets
+                                        ?.filter { asset ->
+                                            asset.id == assetReq.assetId.toString()
+                                        }?.sumOf { asset -> asset.amount.longValue() }
+                                        ?: 0L
+                                }
+                            bestBtcFromAsset = subsetMatch.sumOf { coin: ArkCoin -> coin.txOut.amount.sat }
+                            bestUsedWu = subsetMatch.sumOf { coin: ArkCoin -> ArkTxWeightEstimator.getInputWeightUnits(coin) }
+                        }
+                    }
+
                     if (selectedForAsset != null) {
                         addAll(selectedForAsset)
                         btcFromAssetCoins += bestBtcFromAsset
@@ -349,6 +373,68 @@ class DefaultCoinSelector : CoinSelector {
         }
 
         return null
+    }
+
+    private fun findBudgetFeasibleAssetSubset(
+        candidateCoins: List<ArkCoin>,
+        assetId: String,
+        remainingAssetNeeded: Long,
+        availableWeightBudget: Int,
+    ): List<ArkCoin>? {
+        val coinInfos =
+            candidateCoins.mapNotNull { coin ->
+                val amount =
+                    coin.assets
+                        ?.filter { asset -> asset.id == assetId }
+                        ?.sumOf { asset -> asset.amount.longValue() }
+                        ?: 0L
+                if (amount > 0) Triple(coin, amount, ArkTxWeightEstimator.getInputWeightUnits(coin)) else null
+            }
+
+        if (coinInfos.isEmpty()) return null
+
+        val singleMatch =
+            coinInfos
+                .filter { it.second >= remainingAssetNeeded && it.third <= availableWeightBudget }
+                .minByOrNull { it.third }
+        if (singleMatch != null) {
+            return listOf(singleMatch.first)
+        }
+
+        var bestSubset: List<ArkCoin>? = null
+        var minWeight = Int.MAX_VALUE
+
+        fun search(
+            index: Int,
+            currentSubset: MutableList<Triple<ArkCoin, Long, Int>>,
+            currentAssetTotal: Long,
+            currentWeightTotal: Int,
+        ) {
+            if (currentAssetTotal >= remainingAssetNeeded) {
+                if (currentWeightTotal < minWeight) {
+                    minWeight = currentWeightTotal
+                    bestSubset = currentSubset.map { it.first }
+                }
+                return
+            }
+
+            if (index >= coinInfos.size || currentWeightTotal >= minWeight) {
+                return
+            }
+
+            val next = coinInfos[index]
+
+            if (currentWeightTotal + next.third <= availableWeightBudget) {
+                currentSubset.add(next)
+                search(index + 1, currentSubset, currentAssetTotal + next.second, currentWeightTotal + next.third)
+                currentSubset.removeAt(currentSubset.lastIndex)
+            }
+
+            search(index + 1, currentSubset, currentAssetTotal, currentWeightTotal)
+        }
+
+        search(0, mutableListOf(), 0L, 0)
+        return bestSubset
     }
 
     private fun selectByMaxWeight(

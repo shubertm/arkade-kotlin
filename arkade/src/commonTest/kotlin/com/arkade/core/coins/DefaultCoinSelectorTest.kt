@@ -722,6 +722,38 @@ class DefaultCoinSelectorTest {
     }
 
     @Test
+    fun should_find_budget_feasible_asset_subset_when_differing_weights_and_amounts_exist() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+
+            val coin1 = createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 1.toBigDecimal())))
+            val coin2 = createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 25.toBigDecimal())))
+            val coin3 = createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 25.toBigDecimal())))
+            val coin4 =
+                createCoinWithAssets(2000, listOf(Asset(assetId.toString(), 49.toBigDecimal())))
+                    .copy(spendingConditionWitness = fr.acinq.bitcoin.ScriptWitness(listOf(ByteVector.fromHex("01".repeat(150)))))
+
+            val coinWu = ArkTxWeightEstimator.getInputWeightUnits(coin1)
+            val requirements = listOf(AssetRequirement(assetId, 50))
+
+            val selectedCoins =
+                coinSelector.select(
+                    availableCoins = listOf(coin1, coin2, coin3, coin4),
+                    targetAmount = 4000L,
+                    assetRequirements = requirements,
+                    dustThreshold = DUST_THRESHOLD,
+                    currentSubDustOutputs = 0,
+                    maxInputsWeightUnits = 2 * coinWu,
+                )
+
+            assertEquals(2, selectedCoins.size)
+            assertTrue(selectedCoins.contains(coin2))
+            assertTrue(selectedCoins.contains(coin3))
+            assertEquals(4000L, selectedCoins.sumOf { it.txOut.amount.sat })
+        }
+    }
+
+    @Test
     fun should_credit_assets_already_present_in_selected_coins() {
         runTest {
             val assetIdA = AssetId.create(sha256(secureRandom()), 0)
