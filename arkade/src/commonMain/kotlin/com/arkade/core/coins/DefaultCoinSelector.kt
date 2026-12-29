@@ -336,7 +336,11 @@ class DefaultCoinSelector : CoinSelector {
         maxInputsWeightUnits: Int? = null,
     ): List<ArkCoin>? {
         availableCoins.forEach { coin ->
-            if (coin.txOut.amount.sat == targetAmount) return listOf(coin)
+            if (coin.txOut.amount.sat == targetAmount) {
+                if (maxInputsWeightUnits == null || ArkTxWeightEstimator.getInputWeightUnits(coin) <= maxInputsWeightUnits) {
+                    return listOf(coin)
+                }
+            }
         }
 
         for (i in 0..availableCoins.size - 2 step 2) {

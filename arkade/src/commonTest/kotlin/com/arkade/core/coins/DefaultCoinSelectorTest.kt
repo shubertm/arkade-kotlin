@@ -775,6 +775,26 @@ class DefaultCoinSelectorTest {
     }
 
     @Test
+    fun should_not_return_exact_match_coin_in_tryFindBetterSelection_when_it_exceeds_weight_budget() {
+        runTest {
+            val heavyExactCoin =
+                createCoin(5000L)
+                    .copy(spendingConditionWitness = fr.acinq.bitcoin.ScriptWitness(listOf(ByteVector.fromHex("01".repeat(150)))))
+            val coinWu = ArkTxWeightEstimator.getInputWeightUnits(heavyExactCoin)
+
+            assertFailsWith<TooManyInputsException> {
+                coinSelector.select(
+                    availableCoins = listOf(heavyExactCoin),
+                    targetAmount = 5000L,
+                    dustThreshold = DUST_THRESHOLD,
+                    currentSubDustOutputs = 0,
+                    maxInputsWeightUnits = coinWu - 1,
+                )
+            }
+        }
+    }
+
+    @Test
     fun should_credit_assets_already_present_in_selected_coins() {
         runTest {
             val assetIdA = AssetId.create(sha256(secureRandom()), 0)
