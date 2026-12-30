@@ -217,6 +217,9 @@ class HDSigner private constructor(
     private fun deriveChildPrivateKey(descriptor: String) {
         val childKeyIndex = descriptor.substringAfterLast('/').substringBefore(')').toLongOrNull()
         requireNotNull(childKeyIndex) { "Invalid descriptor: $descriptor" }
+        require(childKeyIndex in 0L..0xFFFFFFFFL) {
+            "Child key index out of range: $descriptor"
+        }
         privateKey = receivingXPrivateKey.derivePrivateKey(childKeyIndex).privateKey
     }
 
