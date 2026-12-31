@@ -118,13 +118,12 @@ class DefaultCoinSelector : CoinSelector {
         var usedWu = 0
 
         val selectedCoins =
-            buildList {
+            buildSet {
                 assetRequirements.forEach { assetReq ->
                     val assetCoins =
                         availableCoins
                             .filter { coin ->
-                                !this.contains(coin) &&
-                                    !coin.assets.isNullOrEmpty() &&
+                                !coin.assets.isNullOrEmpty() &&
                                     coin.assets.any { coinAsset -> coinAsset.id == assetReq.assetId.toString() }
                             }.sortedBy { coin ->
                                 coin.assets?.first { coinAsset -> coinAsset.id == assetReq.assetId.toString() }?.amount
@@ -149,9 +148,12 @@ class DefaultCoinSelector : CoinSelector {
 
                             if (assetAmount != null && assetAmount >= assetReq.amount) {
                                 if (maxInputsWeightUnits != null && coinWu > maxInputsWeightUnits) return@forEach
-                                removeAll { removedCoin ->
+
+                                // All coins are removed to be replaced by the matching coin now
+                                removeAll { removedCoin: ArkCoin ->
                                     removedCoin.assets?.map { asset -> asset.id }?.contains(assetReq.assetId.toString()) == true
                                 }
+
                                 add(coin)
                                 assetTotal = assetAmount
                                 btcFromAssetCoins = coin.txOut.amount.sat
@@ -185,13 +187,13 @@ class DefaultCoinSelector : CoinSelector {
             throw TooManyInputsException(maxInputsWeightUnits)
         }
 
-        if (remainingBtc <= 0 && (change == 0L || change >= dustThreshold)) return selectedCoins
+        if (remainingBtc <= 0 && (change == 0L || change >= dustThreshold)) return selectedCoins.toList()
 
         val remainingCoins = availableCoins.filterNot { coin -> selectedCoins.contains(coin) }
 
         if (remainingCoins.isEmpty() || remainingCoins.sumOf { coin -> coin.txOut.amount.sat } < remainingBtc) {
             if (selectedCoins.sumOf { coin -> coin.txOut.amount.sat } >= targetAmount) {
-                return selectedCoins
+                return selectedCoins.toList()
             }
 
             throw Exception("Not enough BTC funds to create transaction")
@@ -209,7 +211,7 @@ class DefaultCoinSelector : CoinSelector {
                 remainingBudget,
             )
 
-        return selectedCoins + selectedRemainingCoins
+        return selectedCoins.toList() + selectedRemainingCoins
     }
 
     private fun tryFindBetterSelection(

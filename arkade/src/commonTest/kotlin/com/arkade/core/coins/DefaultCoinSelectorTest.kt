@@ -505,7 +505,7 @@ class DefaultCoinSelectorTest {
             val coins =
                 listOf(
                     createCoinWithAssets(
-                        2000,
+                        1000,
                         listOf(
                             Asset(assetId.toString(), 10.toBigDecimal()),
                         ),
@@ -544,6 +544,48 @@ class DefaultCoinSelectorTest {
                     .first()
                     .txOut.amount.sat,
             )
+        }
+    }
+
+    @Test
+    fun should_select_required_assets_held_by_a_single_coin_successfully() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val assetId1 = AssetId.create(sha256(secureRandom()), 0)
+
+            val coins =
+                listOf(
+                    createCoinWithAssets(
+                        2000L,
+                        listOf(
+                            Asset(assetId.toString(), 100.toBigDecimal()),
+                            Asset(assetId1.toString(), 100.toBigDecimal()),
+                        ),
+                    ),
+                )
+
+            val requirements =
+                listOf(
+                    AssetRequirement(assetId, 50L),
+                    AssetRequirement(assetId1, 50L),
+                )
+
+            val targetAmount = 2000L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, requirements, DUST_THRESHOLD, 0, 0)
+
+            assertEquals(1, selectedCoins.size)
+
+            selectedCoins.first().assets?.forEach { asset ->
+                assertEquals(
+                    coins
+                        .first()
+                        .assets
+                        ?.find { it.id == asset.id }
+                        ?.amount,
+                    asset.amount,
+                )
+            }
         }
     }
 
