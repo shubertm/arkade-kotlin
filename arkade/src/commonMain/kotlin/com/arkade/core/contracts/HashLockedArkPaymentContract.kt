@@ -76,14 +76,12 @@ class HashLockedArkPaymentContract(
             vtxo.expiresAtHeight,
             vtxo.outpoint,
             vtxo.txOut,
-            userDescriptor,
             claimPath(),
-            witness,
-            null,
-            null,
             vtxo.isSwept,
             vtxo.isUnrolled,
-            vtxo.assets,
+            witness,
+            signerDescriptor = userDescriptor,
+            assets = vtxo.assets,
         )
     }
 

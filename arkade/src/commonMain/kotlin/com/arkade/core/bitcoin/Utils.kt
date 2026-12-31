@@ -30,3 +30,13 @@ internal fun Psbt.getFullySignedTx(): Transaction =
     extract().getOrElse {
         throw IllegalStateException("Cannot extract a fully signed tx, $it")
     }
+
+internal fun Int.compactSizeLength(): Int = toLong().compactSizeLength()
+
+internal fun Long.compactSizeLength(): Int =
+    when {
+        this < 0xFDL -> 1
+        this <= 0xFFFFL -> 3
+        this <= 0xFFFFFFFFL -> 5
+        else -> 9
+    }

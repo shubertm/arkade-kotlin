@@ -17,14 +17,14 @@ data class ArkCoin(
     val expiresAtHeight: Long,
     val outpoint: OutPoint,
     val txOut: TxOut,
-    val signerDescriptor: String?,
     val spendingScriptPath: ScriptSpendingPath,
-    val spendingConditionWitness: ScriptWitness?,
-    val lockTime: Long?,
-    val sequence: Long?,
     val isSwept: Boolean,
     val isUnrolled: Boolean,
-    val assets: List<Asset>?,
+    val spendingConditionWitness: ScriptWitness? = null,
+    val lockTime: Long? = null,
+    val sequence: Long? = null,
+    val signerDescriptor: String? = null,
+    val assets: List<Asset>? = null,
 ) {
     init {
         val script = Script.parse(spendingScriptPath.script)
