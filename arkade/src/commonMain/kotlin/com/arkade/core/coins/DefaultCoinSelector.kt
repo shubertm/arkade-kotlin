@@ -163,7 +163,8 @@ class DefaultCoinSelector : CoinSelector {
 
                             if (assetTotal >= assetReq.amount) return@forEach
 
-                            if (maxInputsWeightUnits != null && usedWu + coinWu > maxInputsWeightUnits) {
+                            // Skip if any extra weight is being added by coin (coin is not already in the set)
+                            if (maxInputsWeightUnits != null && usedWu + coinWu > maxInputsWeightUnits && !contains(coin)) {
                                 return@forEach
                             }
 

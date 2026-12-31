@@ -24,6 +24,7 @@ import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import com.arkade.core.sumOf as sumOfBigDecimal
 
 class DefaultCoinSelectorTest {
     private val serverPubKey = "03aad52d58162e9eefeafc7ad8a1cdca8060b5f01df1e7583362d052e266208f88"
@@ -585,6 +586,55 @@ class DefaultCoinSelectorTest {
                         ?.amount,
                     asset.amount,
                 )
+            }
+        }
+    }
+
+    @Test
+    fun should_select_required_assets_held_by_multiple_coins_with_respect_to_weight_successfully() {
+        runTest {
+            val assetId = AssetId.create(sha256(secureRandom()), 0)
+            val assetId1 = AssetId.create(sha256(secureRandom()), 0)
+
+            val coins =
+                listOf(
+                    createCoinWithAssets(
+                        1000L,
+                        listOf(
+                            Asset(assetId.toString(), 30.toBigDecimal()),
+                            Asset(assetId1.toString(), 30.toBigDecimal()),
+                        ),
+                    ),
+                    createCoinWithAssets(
+                        1000L,
+                        listOf(
+                            Asset(assetId.toString(), 30.toBigDecimal()),
+                            Asset(assetId1.toString(), 30.toBigDecimal()),
+                        ),
+                    ),
+                )
+
+            val requirements =
+                listOf(
+                    AssetRequirement(assetId, 50L),
+                    AssetRequirement(assetId1, 50L),
+                )
+
+            val targetAmount = 2000L
+
+            val selectedCoins = coinSelector.select(coins, targetAmount, requirements, DUST_THRESHOLD, 0, 0, 2 * COIN_WU)
+
+            assertEquals(2, selectedCoins.size)
+
+            requirements.forEach { assetReq ->
+                val selectedAmount =
+                    selectedCoins
+                        .flatMap {
+                            it.assets ?: emptyList()
+                        }.filter { it.id == assetReq.assetId.toString() }
+                        .sumOfBigDecimal { it.amount }
+                        .longValue()
+                assertEquals(60, selectedAmount)
             }
         }
     }
