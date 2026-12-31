@@ -167,9 +167,10 @@ class DefaultCoinSelector : CoinSelector {
                                 return@forEach
                             }
 
-                            add(coin)
-                            btcFromAssetCoins += coin.txOut.amount.sat
-                            usedWu += coinWu
+                            if (add(coin)) {
+                                btcFromAssetCoins += coin.txOut.amount.sat
+                                usedWu += coinWu
+                            }
                             assetTotal += assetAmount ?: 0L
                         }
                     }
