@@ -188,7 +188,8 @@ class DefaultCoinSelector : CoinSelector {
             throw TooManyInputsException(maxInputsWeightUnits)
         }
 
-        if (remainingBtc <= 0 && (change == 0L || change >= dustThreshold)) return selectedCoins.toList()
+        val canAddSubDustChange = currentSubDustOutputs + 1 <= maxOpReturnOutputs
+        if (remainingBtc <= 0 && (change == 0L || change >= dustThreshold || canAddSubDustChange)) return selectedCoins.toList()
 
         val remainingCoins = availableCoins.filterNot { coin -> selectedCoins.contains(coin) }
 
