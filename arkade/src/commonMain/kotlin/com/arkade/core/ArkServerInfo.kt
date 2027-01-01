@@ -32,5 +32,5 @@ data class ArkServerInfo(
     val serviceStatus: Map<String, String>,
     val digest: String,
     val maxTxWeight: Long,
-    val maxOpReturnOutputs: Long,
+    val maxOpReturnOutputs: Int,
 )

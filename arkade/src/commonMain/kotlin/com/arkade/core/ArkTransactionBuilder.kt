@@ -13,6 +13,8 @@ import fr.acinq.bitcoin.TxOut
 import fr.acinq.bitcoin.psbt.Psbt
 import fr.acinq.bitcoin.utils.getOrElse
 
+const val MAX_OP_RETURN_OUTPUTS = 1
+
 /**
  * Builds Ark protocol-specific transactions.
  *
@@ -104,6 +106,14 @@ class ArkTransactionBuilder {
                 }
 
             return forfeitTx
+        }
+
+        fun constructAndSubmitArkTx(
+            inputs: List<ArkCoin>,
+            outputs: List<ArkTxOut>,
+            extensionOutput: TxOut?,
+        ): Psbt {
+            TODO("Not yet implemented yet")
         }
     }
 }
